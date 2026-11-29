@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, BadgeCheck, CalendarX2, ChevronDown, Loader2, Search, ThumbsUp } from 'lucide-react';
 import { calKey, dateRange, indexCalendars, isLocal, isWeekend, type DateCombo } from '../../../shared/matching';
 import type { CalendarResult } from '../../../shared/types';
@@ -174,11 +174,16 @@ function BigDate({ label, d }: { label: string; d: string }) {
 /** Calendario simple para que cada uno marque los días que no puede. */
 function Availability({ trip, me, act, holidays }: TabProps) {
   const [open, setOpen] = useState((me?.unavailable.length ?? 0) > 0);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent).detail === 'disponibilidad' && setOpen(true);
+    window.addEventListener('rc:focus', on);
+    return () => window.removeEventListener('rc:focus', on);
+  }, []);
   const days = dateRange(trip.windowStart, trip.windowEnd);
   const lead = (new Date(days[0] + 'T12:00:00').getDay() + 6) % 7; // lunes primero
   if (!me) return null;
   return (
-    <section className="card p-5">
+    <section id="sec-disponibilidad" className="card scroll-mt-6 p-5">
       <button className="flex w-full items-center justify-between text-left" onClick={() => setOpen((o) => !o)}>
         <span className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-rose-50 text-rose-600"><CalendarX2 size={20} /></span>

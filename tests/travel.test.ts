@@ -109,3 +109,28 @@ test('clima y cómo llegar', () => {
   assert.equal(weatherLabel(null).text, 'Sin datos');
   assert.match(directionsUrl('Av. Bustillo 7500, Bariloche', 'BRC'), /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=Av\.%20Bustillo%207500%2C%20Bariloche&origin=Aeropuerto/);
 });
+
+test('guide: el próximo paso cambia según la etapa del viaje', async () => {
+  const { guide } = await import('../shared/guide');
+  const now = '2027-01-01T10:00';
+  let t = tripWith([['ana', 'COR']]);
+  assert.equal(guide(t, null, now, true).next.key, 'join');
+  assert.equal(guide(t, 'ana', now, true).next.key, 'invite');
+  t = tripWith([['ana', 'COR'], ['beto', 'SLA']]);
+  assert.equal(guide(t, 'ana', now, true).next.key, 'vote');
+  t = applyAction(t, { type: 'toggleVote', key: 'k', participantId: 'ana' });
+  assert.equal(guide(t, 'ana', now, true).next.key, 'buy');
+  const ida = flight('1', 'COR', 'BRC', '2027-01-15T08:00', '2027-01-15T10:30');
+  t = applyAction(t, { type: 'chooseFlight', participantId: 'ana', direction: 'ida', flight: ida });
+  t = applyAction(t, { type: 'updateParticipant', id: 'ana', patch: { status: 'comprado' } });
+  assert.equal(guide(t, 'ana', now, true).next.key, 'wait');
+  t = applyAction(t, { type: 'updateParticipant', id: 'beto', patch: { status: 'comprado' } });
+  assert.equal(guide(t, 'ana', now, true).next.key, 'lodging');
+  t = applyAction(t, { type: 'setLodging', lodging: { name: 'Cabaña', address: 'X' } });
+  assert.equal(guide(t, 'ana', '2027-01-10T10:00', true).next.key, 'pack');
+  // 48 h antes del vuelo, el check-in tiene prioridad sobre todo lo demás
+  assert.equal(guide(t, 'ana', '2027-01-14T09:00', true).next.key, 'checkin');
+  const g = guide(t, 'ana', now, true);
+  assert.deepEqual(g.steps.filter((s) => s.done).map((s) => s.id), ['grupo', 'fechas', 'pasajes', 'alojamiento']);
+  assert.equal(g.progress, 67);
+});

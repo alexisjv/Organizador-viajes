@@ -73,7 +73,7 @@ export function GroupTab({ trip, act, me, onJoin, onInvite, goTo }: TabProps & {
         )}
       </section>
 
-      <section className="card order-first overflow-hidden p-1.5 md:order-none">
+      <section className="card overflow-hidden p-1.5">
         <RouteMap trip={trip} height={trip.participants.length ? 420 : 260} />
       </section>
 

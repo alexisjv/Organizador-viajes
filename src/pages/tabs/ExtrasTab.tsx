@@ -30,7 +30,7 @@ export function ExtrasTab({ trip, act, me }: TabProps) {
 function CalendarExport({ trip, me }: Pick<TabProps, 'trip' | 'me'>) {
   const has = trip.participants.some((p) => p.chosen?.ida || p.chosen?.vuelta);
   return (
-    <section className="card p-5">
+    <section id="sec-calendario" className="card scroll-mt-6 p-5">
       <h3 className="flex items-center gap-2 text-lg font-bold"><CalendarPlus size={18} className="text-[var(--t-from)]" /> Agendar los vuelos</h3>
       <p className="mb-3 text-sm text-ink-500">{has ? 'Bajá un archivo para Google Calendar, Outlook o el iPhone.' : 'Cuando elijan vuelos, los podés agregar al calendario.'}</p>
       <div className="flex flex-wrap gap-2">
@@ -50,7 +50,7 @@ function Expenses({ trip, act, me }: Pick<TabProps, 'trip' | 'act' | 'me'>) {
   const total = trip.expenses.reduce((a, e) => a + e.amount, 0);
 
   return (
-    <section className="card p-5">
+    <section id="sec-gastos" className="card scroll-mt-6 p-5">
       <h2 className="flex items-center gap-2 text-lg font-bold"><Wallet size={18} className="text-[var(--t-from)]" /> Gastos compartidos</h2>
       <p className="mb-4 text-sm text-ink-500">Alojamiento, auto, comidas… anotá quién pagó y te decimos quién le debe a quién.</p>
       {trip.participants.length === 0 ? (
@@ -120,7 +120,7 @@ function Checklist({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
   const [text, setText] = useState('');
   const done = trip.checklist.filter((c) => c.done).length;
   return (
-    <section className="card p-5">
+    <section id="sec-tareas" className="card scroll-mt-6 p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-bold">Checklist del viaje</h2>
         <span className="chip bg-[var(--t-soft)] text-[var(--t-ink)]">{done}/{trip.checklist.length}</span>
@@ -146,7 +146,7 @@ function TripSettings({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
   const [f, setF] = useState({ name: trip.name, windowStart: trip.windowStart, windowEnd: trip.windowEnd, nights: trip.nights, flexibleNights: trip.flexibleNights, arrivalTarget: trip.arrivalTarget ?? '', destinationProvince: trip.destinationProvince, destinations: trip.destinations });
   const airports = airportsOfProvince(f.destinationProvince);
   return (
-    <section className="card p-5" id="ajustes">
+    <section id="sec-ajustes" className="card scroll-mt-6 p-5">
       <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><Settings size={18} className="text-[var(--t-from)]" /> Ajustes del viaje</h2>
       <form
         className="space-y-3"

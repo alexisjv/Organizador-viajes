@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { CalendarResult, ProviderStatus, SearchResult, Trip } from '../../shared/types';
+import type { CalendarResult, ProviderStatus, SearchResult, Trip, WeatherResult } from '../../shared/types';
+import { STANDALONE } from './env';
 import { isLocal } from '../../shared/matching';
 import { api } from './api';
 
@@ -134,4 +135,21 @@ export function useVerified(trip: Trip, keys: string[]) {
   }, [sig]);
 
   return { ...state, loading: state.loading || (legs.length > 0 && state.sig !== sig), count: legs.length };
+}
+
+/** Clima del destino para las fechas del viaje (se pide una sola vez y se comparte). */
+export function useWeather(iata: string | undefined, start: string | undefined, end: string | undefined) {
+  const [s, setS] = useState<{ data: WeatherResult | null; error: string | null }>({ data: null, error: null });
+  const k = iata && start && end ? `wx:${iata}:${start}:${end}` : '';
+  useEffect(() => {
+    if (!k) return;
+    let alive = true;
+    setS({ data: null, error: null });
+    once(k, () => api.weather(iata!, start!, end!))
+      .then((data) => alive && setS({ data, error: null }))
+      .catch(() => alive && setS({ data: null, error: STANDALONE ? 'El clima real aparece en la app publicada' : 'No pudimos cargar el clima ahora. Probá de nuevo en un rato' }));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k]);
+  return s;
 }

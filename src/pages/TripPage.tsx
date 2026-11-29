@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarHeart, Check, ChevronLeft, Loader2, Luggage, MoreHorizontal, Share2, Ticket, Users } from 'lucide-react';
+import { CalendarHeart, Check, ChevronLeft, Home, Loader2, Luggage, Share2, Ticket, Users, Wallet } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { airportByIata } from '../../shared/airports';
 import { findBestCombos, isLocal, overrideCalendars, type DateCombo } from '../../shared/matching';
@@ -17,6 +17,7 @@ import { DatesTab } from './tabs/DatesTab';
 import { TicketsTab } from './tabs/TicketsTab';
 import { ExtrasTab } from './tabs/ExtrasTab';
 import { TravelTab } from './tabs/TravelTab';
+import { HubTab } from './tabs/HubTab';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { Clouds } from '../lib/theme';
 
@@ -29,7 +30,7 @@ export interface TabProps {
   selected: DateCombo | undefined;
   setSelected: (key: string) => void;
   holidays: Map<string, string>;
-  goTo: (t: TabId) => void;
+  goTo: (t: TabId, section?: string) => void;
 }
 
 const STEPS = [
@@ -38,15 +39,15 @@ const STEPS = [
   { id: 'pasajes', n: 3, label: 'Pasajes', short: 'Pasajes', icon: Ticket },
   { id: 'viaje', n: 4, label: 'El viaje', short: 'Viaje', icon: Luggage },
 ] as const;
-export type TabId = (typeof STEPS)[number]['id'] | 'mas';
-const ALL: TabId[] = ['grupo', 'fechas', 'pasajes', 'viaje', 'mas'];
+export type TabId = (typeof STEPS)[number]['id'] | 'inicio' | 'mas';
+const ALL: TabId[] = ['inicio', 'grupo', 'fechas', 'pasajes', 'viaje', 'mas'];
 
 export function TripPage({ id }: { id: string }) {
   const { trip, error, act } = useTrip(id);
   const [meId, setMeId] = useState<string | null>(() => getMe(id));
   const [tab, setTab] = useState<TabId>(() => {
     const h = location.hash.slice(1) as TabId;
-    return ALL.includes(h) ? h : 'grupo';
+    return ALL.includes(h) ? h : 'inicio';
   });
   const [joinOpen, setJoinOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(() => new URLSearchParams(location.search).has('nuevo'));
@@ -61,14 +62,32 @@ export function TripPage({ id }: { id: string }) {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  const autoTab = useRef(false);
+  // Ir a una pantalla y, si se indica, a una sección puntual (la resalta un momento).
+  const pendingSection = useRef<string | null>(null);
+  const go = (t: TabId, section?: string) => {
+    pendingSection.current = section ?? null;
+    setTab(t);
+    if (!section) {
+      // En Inicio, arriba de todo; en el resto, directo al contenido (salteando la portada).
+      const main = document.querySelector('main');
+      window.scrollTo({ top: t === 'inicio' || !main ? 0 : Math.max(0, main.getBoundingClientRect().top + window.scrollY - 12), behavior: 'smooth' });
+    }
+  };
   useEffect(() => {
-    if (!trip || autoTab.current || location.hash.slice(1)) return;
-    autoTab.current = true;
-    const tr = trip.participants.filter((p) => !isLocal(p, trip));
-    if (tr.length && tr.every((p) => p.status === 'comprado')) setTab('viaje');
-  }, [trip]);
-  const go = (t: TabId) => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const sec = pendingSection.current;
+    if (!sec) return;
+    pendingSection.current = null;
+    const t = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('rc:focus', { detail: sec }));
+      const el = document.getElementById(`sec-${sec}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+    }, 120);
+    return () => clearTimeout(t);
+  }, [tab]);
 
   const me = trip?.participants.find((p) => p.id === meId);
   useEffect(() => {
@@ -192,8 +211,12 @@ export function TripPage({ id }: { id: string }) {
       {/* PASOS (escritorio): una ruta con un avión que vuela hasta el paso actual */}
       <nav className="relative z-10 mx-auto -mt-7 hidden max-w-5xl px-6 md:block">
         <div className="card relative flex items-stretch gap-1 p-1.5">
-          <div className="pointer-events-none absolute left-[12%] right-[22%] top-[1.05rem] border-t-2 border-dashed border-ink-100" aria-hidden />
-          <span className="pointer-events-none absolute top-[0.35rem] text-lg transition-[left] duration-700 ease-out" style={{ left: `calc(${(Math.max(0, STEPS.findIndex((s) => s.id === tab)) / STEPS.length) * 82 + 6}% )` }} aria-hidden>✈️</span>
+          <button onClick={() => go('inicio')} className={`flex flex-col items-center justify-center gap-1 rounded-[1.25rem] px-4 text-xs font-bold transition ${tab === 'inicio' ? 'bg-[var(--t-soft)] text-[var(--t-ink)]' : 'text-ink-500 hover:bg-ink-50'}`}>
+            <Home size={20} /> Inicio
+          </button>
+          <div className="relative flex flex-1 items-stretch gap-1">
+          <div className="pointer-events-none absolute left-[10%] right-[16%] top-[1.05rem] border-t-2 border-dashed border-ink-100" aria-hidden />
+          {STEPS.some((s) => s.id === tab) && <span className="pointer-events-none absolute top-[0.35rem] text-lg transition-[left] duration-700 ease-out" style={{ left: `calc(${(STEPS.findIndex((s) => s.id === tab) / STEPS.length) * 100 + 4}%)` }} aria-hidden>✈️</span>}
           {STEPS.map((s) => {
             const on = tab === s.id;
             return (
@@ -208,8 +231,9 @@ export function TripPage({ id }: { id: string }) {
               </button>
             );
           })}
-          <button onClick={() => go('mas')} className={`flex items-center gap-2 rounded-[1.25rem] px-4 text-sm font-semibold transition ${tab === 'mas' ? 'bg-[var(--t-soft)] text-ink-900' : 'text-ink-500 hover:bg-ink-50'}`}>
-            <MoreHorizontal size={18} /> Más
+          </div>
+          <button onClick={() => go('mas')} className={`flex flex-col items-center justify-center gap-1 rounded-[1.25rem] px-4 text-xs font-bold transition ${tab === 'mas' ? 'bg-[var(--t-soft)] text-[var(--t-ink)]' : 'text-ink-500 hover:bg-ink-50'}`}>
+            <Wallet size={20} /> Gastos y más
           </button>
         </div>
       </nav>
@@ -222,7 +246,13 @@ export function TripPage({ id }: { id: string }) {
               : '👀 Modo demo: precios estimados. Configurá una clave de SerpApi o Travelpayouts para ver vuelos reales. Los links de compra son reales.'}
           </p>
         )}
+        {tab !== 'inicio' && (
+          <button onClick={() => go('inicio')} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-ink-500 transition hover:text-ink-900">
+            <ChevronLeft size={16} /> Inicio del viaje
+          </button>
+        )}
         <div key={tab} className="animate-pop">
+          {tab === 'inicio' && <HubTab {...props} onInvite={() => setShareOpen(true)} onJoin={() => setJoinOpen(true)} />}
           {tab === 'grupo' && <GroupTab {...props} onJoin={() => setJoinOpen(true)} onInvite={() => setShareOpen(true)} />}
           {tab === 'fechas' && <DatesTab {...props} loading={cal.loading} calendars={cals} verify={verify} />}
           {tab === 'pasajes' && <TicketsTab {...props} />}
@@ -234,13 +264,13 @@ export function TripPage({ id }: { id: string }) {
       {/* PASOS (celular) */}
       <nav className="fixed inset-x-0 bottom-0 z-[900] border-t border-ink-100 bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <div className="grid grid-cols-5">
-          {[...STEPS, { id: 'mas' as const, n: 0, label: 'Más', short: 'Más', icon: MoreHorizontal }].map((s) => {
+          {[{ id: 'inicio' as const, n: 0, label: 'Inicio', short: 'Inicio', icon: Home }, ...STEPS].map((s) => {
             const on = tab === s.id;
             return (
               <button key={s.id} onClick={() => go(s.id)} className="relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold" style={{ color: on ? theme.from : 'rgb(var(--c-ink-500))' }}>
                 <span className="relative">
                   <s.icon size={22} strokeWidth={on ? 2.4 : 2} />
-                  {s.id !== 'mas' && done[s.id] && <span className="absolute -right-1.5 -top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-emerald-500 text-white"><Check size={9} strokeWidth={4} /></span>}
+                  {s.id !== 'inicio' && done[s.id] && <span className="absolute -right-1.5 -top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-emerald-500 text-white"><Check size={9} strokeWidth={4} /></span>}
                 </span>
                 {s.short}
                 {on && <span className="absolute top-0 h-0.5 w-8 rounded-full" style={{ background: theme.from }} />}

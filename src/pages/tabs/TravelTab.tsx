@@ -7,7 +7,7 @@ import { checkinInfo, checkinState, countdown, directionsUrl, fmtHM, nowInArgent
 import type { FlightOption, PackingItem, Participant, WeatherResult } from '../../../shared/types';
 import { Avatar, Modal } from '../../components/ui';
 import { celebrate } from '../../components/Confetti';
-import { api } from '../../lib/api';
+import { useWeather } from '../../lib/useData';
 import { STANDALONE } from '../../lib/env';
 import { buildIcs, download } from '../../lib/exporters';
 import { dayNum, duration, monthShort, time } from '../../lib/format';
@@ -18,7 +18,7 @@ const wdShort = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('es-
 const niceDate = (d: string) => `${wdShort(d)} ${dayNum(d)} ${monthShort(d)}`;
 
 /** Fechas del viaje: las de los vuelos elegidos o, si no hay, las fechas seleccionadas. */
-function useTripDates(trip: TabProps['trip'], selected: TabProps['selected']) {
+export function useTripDates(trip: TabProps['trip'], selected: TabProps['selected']) {
   return useMemo(() => {
     const idas = trip.participants.map((p) => p.chosen?.ida).filter(Boolean) as FlightOption[];
     const vueltas = trip.participants.map((p) => p.chosen?.vuelta).filter(Boolean) as FlightOption[];
@@ -36,14 +36,7 @@ export function TravelTab({ trip, act, me, selected, goTo }: TabProps) {
     const id = setInterval(() => setNow(nowInArgentina()), 30_000);
     return () => clearInterval(id);
   }, []);
-  const [weather, setWeather] = useState<WeatherResult | null>(null);
-  const [wxError, setWxError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!start || !end) return;
-    let alive = true;
-    api.weather(trip.destinations[0], start, end).then((w) => alive && setWeather(w)).catch(() => alive && setWxError(STANDALONE ? 'El clima real aparece en la app publicada' : 'No pudimos cargar el clima ahora. Probá de nuevo en un rato'));
-    return () => { alive = false; };
-  }, [trip.destinations, start, end]);
+  const { data: weather, error: wxError } = useWeather(trip.destinations[0], start, end);
 
   if (!start || !end) {
     return <Empty emoji="🧳" title="Primero definan las fechas"><button className="btn-primary mt-4" onClick={() => goTo('fechas')}>Elegir fechas</button></Empty>;
@@ -104,9 +97,9 @@ function CountdownHero({ trip, start, end, firstDeparture, now }: { trip: TabPro
   );
 }
 
-function Section({ icon, title, children, action }: { icon: React.ReactNode; title: string; children: React.ReactNode; action?: React.ReactNode }) {
+function Section({ id, icon, title, children, action }: { id: string; icon: React.ReactNode; title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section className="card animate-rise p-5">
+    <section id={`sec-${id}`} className="card animate-rise scroll-mt-6 p-5">
       <div className="mb-4 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2.5 text-lg font-bold">
           <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[var(--t-soft)] text-[var(--t-ink)]">{icon}</span>
@@ -125,14 +118,14 @@ function Arrivals({ trip, goTo }: Pick<TabProps, 'trip' | 'goTo'>) {
   const withFlights = trip.participants.filter((p) => p.chosen?.ida);
   if (!withFlights.length) {
     return (
-      <Section icon={<Car size={18} />} title="Llegadas y traslados">
+      <Section id="llegadas" icon={<Car size={18} />} title="Llegadas y traslados">
         <p className="text-sm text-ink-500">Cuando cada uno elija su vuelo, acá ves quién llega cuándo y quiénes pueden compartir el taxi o remís.</p>
         <button className="btn-outline mt-3" onClick={() => goTo('pasajes')}><Ticket size={15} /> Ir a pasajes</button>
       </Section>
     );
   }
   return (
-    <Section icon={<Car size={18} />} title="Llegadas y traslados">
+    <Section id="llegadas" icon={<Car size={18} />} title="Llegadas y traslados">
       <div className="stagger space-y-3">
         {ida.map((g, i) => (
           <div key={i} className="rounded-2xl bg-ink-50 p-3.5">
@@ -179,7 +172,7 @@ function Checkins({ trip, now, me }: { trip: TabProps['trip']; now: string; me?:
   const rows = trip.participants.flatMap((p) => (['ida', 'vuelta'] as const).map((dir) => ({ p, dir, f: p.chosen?.[dir] })).filter((r) => r.f)) as { p: Participant; dir: 'ida' | 'vuelta'; f: FlightOption }[];
   rows.sort((a, b) => a.f.departure.localeCompare(b.f.departure));
   return (
-    <Section icon={<Ticket size={18} />} title="Check-in"
+    <Section id="checkin" icon={<Ticket size={18} />} title="Check-in"
       action={!STANDALONE && me && (me.chosen?.ida || me.chosen?.vuelta) ? (
         <button className="btn-outline px-3 py-1.5 text-xs" onClick={() => download(`recordatorios-${me.name}.ics`, buildIcs(trip, [me]))} title="Agrega tus vuelos al calendario con alarmas de check-in">
           <CalendarPlus size={14} /> Recordatorios
@@ -221,7 +214,7 @@ function Lodging({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
   const l = trip.lodging;
   const [f, setF] = useState({ name: l?.name ?? '', address: l?.address ?? '', checkIn: l?.checkIn ?? '', checkOut: l?.checkOut ?? '', notes: l?.notes ?? '' });
   return (
-    <Section icon={<BedDouble size={18} />} title="Alojamiento" action={l && <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => setEdit(true)}>Editar</button>}>
+    <Section id="alojamiento" icon={<BedDouble size={18} />} title="Alojamiento" action={l && <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => setEdit(true)}>Editar</button>}>
       {l ? (
         <div>
           <div className="font-bold">{l.name}</div>
@@ -259,7 +252,7 @@ function Lodging({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
 
 function Weather({ weather, error }: { weather: WeatherResult | null; error: string | null }) {
   return (
-    <Section icon={<span className="text-lg">🌤️</span>} title="Clima">
+    <Section id="clima" icon={<span className="text-lg">🌤️</span>} title="Clima">
       {!weather ? (
         error ? <p className="text-sm text-ink-500">{error}.</p> : <div className="flex gap-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-28 flex-1 rounded-2xl" />)}</div>
       ) : (
@@ -290,7 +283,7 @@ function Agenda({ trip, act, me, start, end }: Pick<TabProps, 'trip' | 'act' | '
   const [f, setF] = useState({ date: start, time: '', title: '', place: '' });
   const byDay = days.map((d) => ({ d, items: trip.activities.filter((a) => a.date === d) }));
   return (
-    <Section icon={<Users size={18} />} title="Agenda" action={<button className="btn-outline px-3 py-1.5 text-xs" onClick={() => setOpen(true)}><Plus size={14} /> Agregar</button>}>
+    <Section id="agenda" icon={<Users size={18} />} title="Agenda" action={<button className="btn-outline px-3 py-1.5 text-xs" onClick={() => setOpen(true)}><Plus size={14} /> Agregar</button>}>
       <ol className="relative space-y-4 border-l-2 border-dashed border-ink-100 pl-5">
         {byDay.map(({ d, items }) => (
           <li key={d} className="relative">
@@ -348,7 +341,7 @@ function Packing({ trip, act, me, weather, nights }: Pick<TabProps, 'trip' | 'ac
     if (willBeDone && mine + 1 === trip.packing.length) celebrate(0.8);
   };
   return (
-    <Section icon={<Luggage size={18} />} title="Qué llevar" action={trip.packing.length > 0 && me ? <span className="chip bg-[var(--t-soft)] text-[var(--t-ink)]">Tu valija: {pct}%</span> : undefined}>
+    <Section id="valija" icon={<Luggage size={18} />} title="Qué llevar" action={trip.packing.length > 0 && me ? <span className="chip bg-[var(--t-soft)] text-[var(--t-ink)]">Tu valija: {pct}%</span> : undefined}>
       {trip.packing.length === 0 ? (
         <button className="btn-primary w-full py-3" onClick={suggest}><Sparkles size={16} /> Armar la lista {weather ? 'según el clima' : 'sugerida'}</button>
       ) : (
