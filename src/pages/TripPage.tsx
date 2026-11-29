@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarHeart, Check, ChevronLeft, Loader2, MoreHorizontal, Share2, Ticket, Users } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { airportByIata } from '../../shared/airports';
-import { findBestCombos, isLocal, type DateCombo } from '../../shared/matching';
+import { findBestCombos, isLocal, overrideCalendars, type DateCombo } from '../../shared/matching';
 import type { Participant, Trip } from '../../shared/types';
 import type { TripAction } from '../../shared/actions';
 import { AirportSelect, Avatar, CopyButton, Modal } from '../components/ui';
@@ -10,7 +10,7 @@ import { dayLabel } from '../lib/format';
 import { navigate } from '../lib/router';
 import { STANDALONE } from '../lib/env';
 import { Landscape, regionOf, THEMES } from '../lib/theme';
-import { useGroupCalendars, useHolidays, useProviders } from '../lib/useData';
+import { legsFor, useGroupCalendars, useHolidays, useProviders, useVerified } from '../lib/useData';
 import { getMe, rememberTrip, setMe, useTrip } from '../lib/useTrip';
 import { GroupTab } from './tabs/GroupTab';
 import { DatesTab } from './tabs/DatesTab';
@@ -46,7 +46,7 @@ export function TripPage({ id }: { id: string }) {
   });
   const [joinOpen, setJoinOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(() => new URLSearchParams(location.search).has('nuevo'));
-  const [deep, setDeep] = useState(false);
+  const [verifyKeys, setVerifyKeys] = useState<string[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const providers = useProviders();
 
@@ -67,9 +67,11 @@ export function TripPage({ id }: { id: string }) {
   const emptyTrip = useMemo<Trip>(() => ({ id, name: '', emoji: '', purpose: 'ocio', destinationProvince: '', destinations: [], windowStart: '2000-01-01', windowEnd: '2000-01-01', nights: 1, flexibleNights: 0, participants: [], votes: [], expenses: [], checklist: [], createdAt: '', updatedAt: '' }), [id]);
   const t = trip ?? emptyTrip;
   const holidays = useHolidays(t.windowStart, t.windowEnd);
-  const cal = useGroupCalendars(t, deep);
+  const cal = useGroupCalendars(t, false);
+  const ver = useVerified(t, verifyKeys);
+  const cals = useMemo(() => overrideCalendars(cal.cals, ver.cals), [cal.cals, ver.cals]);
   const holidaySet = useMemo(() => new Set(holidays.keys()), [holidays]);
-  const combos = useMemo(() => (trip ? findBestCombos(trip, cal.cals, { holidays: holidaySet, limit: 40 }) : []), [trip, cal.cals, holidaySet]);
+  const combos = useMemo(() => (trip ? findBestCombos(trip, cals, { holidays: holidaySet, limit: 40 }) : []), [trip, cals, holidaySet]);
 
   // Fechas elegidas: las tocadas a mano, o las más votadas, o las más baratas.
   const mostVoted = useMemo(() => [...t.votes].sort((a, b) => b.voters.length - a.voters.length)[0]?.key, [t.votes]);
@@ -79,8 +81,26 @@ export function TripPage({ id }: { id: string }) {
     const found = combos.find((c) => c.key === key);
     if (found) return found;
     const [arrive, depart] = key.split('_');
-    return findBestCombos({ ...t, windowStart: arrive, windowEnd: depart, nights: 0, flexibleNights: 60 }, cal.cals, { holidays: holidaySet, limit: 100_000 }).find((c) => c.key === key);
-  }, [selectedKey, mostVoted, combos, t, cal.cals, holidaySet]);
+    return findBestCombos({ ...t, windowStart: arrive, windowEnd: depart, nights: 0, flexibleNights: 60 }, cals, { holidays: holidaySet, limit: 100_000 }).find((c) => c.key === key);
+  }, [selectedKey, mostVoted, combos, t, cals, holidaySet]);
+
+  // ¿Los precios de una combinación son reales (búsqueda en vivo o caché real) o estimados?
+  const baseReal = cal.cals.length > 0 && cal.cals.every((c) => c.provider !== 'demo');
+  const isReal = (c: DateCombo) =>
+    baseReal ||
+    c.quotes.every((q) => {
+      if (q.local) return true;
+      const p = t.participants.find((x) => x.id === q.participantId)!;
+      return t.destinations.some((d) => ver.real.has(`${p.origin}-${d}-${c.arrive}`)) && ver.real.has(`${t.destinations[0]}-${p.origin}-${c.depart}`);
+    });
+  const liveAvailable = !!providers?.available.some((p) => p.realtime && p.configured);
+  const verify = {
+    canVerify: liveAvailable && !baseReal,
+    loading: ver.loading,
+    isReal,
+    cost: (keys: string[]) => legsFor(t, keys).filter((l) => !l.to.every((to) => ver.real.has(`${l.from}-${to}-${l.date}`))).length,
+    run: (keys: string[]) => setVerifyKeys((prev) => Array.from(new Set([...prev, ...keys]))),
+  };
 
   if (error && !trip) {
     return (
@@ -187,7 +207,7 @@ export function TripPage({ id }: { id: string }) {
         )}
         <div key={tab} className="animate-pop">
           {tab === 'grupo' && <GroupTab {...props} onJoin={() => setJoinOpen(true)} onInvite={() => setShareOpen(true)} />}
-          {tab === 'fechas' && <DatesTab {...props} loading={cal.loading} calendars={cal.cals} deep={deep} setDeep={setDeep} providers={providers} />}
+          {tab === 'fechas' && <DatesTab {...props} loading={cal.loading} calendars={cals} verify={verify} />}
           {tab === 'pasajes' && <TicketsTab {...props} />}
           {tab === 'mas' && <ExtrasTab {...props} />}
         </div>

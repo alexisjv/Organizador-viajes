@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, CalendarX2, ChevronDown, Search, ThumbsUp } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarX2, ChevronDown, Loader2, Search, ThumbsUp } from 'lucide-react';
 import { calKey, dateRange, indexCalendars, isLocal, isWeekend, type DateCombo } from '../../../shared/matching';
-import type { CalendarResult, ProviderStatus } from '../../../shared/types';
+import type { CalendarResult } from '../../../shared/types';
 import { Avatar } from '../../components/ui';
 import { compactMoney, dayNum, money, monthShort } from '../../lib/format';
 import type { TabProps } from '../TripPage';
@@ -9,9 +9,16 @@ import type { TabProps } from '../TripPage';
 const wd = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long' });
 const wdShort = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
 
-export function DatesTab(props: TabProps & { loading: boolean; calendars: CalendarResult[]; deep: boolean; setDeep: (v: boolean) => void; providers: ProviderStatus | null }) {
-  const { trip, combos, me, act, selected, setSelected, goTo, loading, holidays, providers, deep, setDeep } = props;
-  const travelers = trip.participants.filter((p) => !isLocal(p, trip));
+export interface Verify {
+  canVerify: boolean;
+  loading: boolean;
+  isReal: (c: DateCombo) => boolean;
+  cost: (keys: string[]) => number;
+  run: (keys: string[]) => void;
+}
+
+export function DatesTab(props: TabProps & { loading: boolean; calendars: CalendarResult[]; verify: Verify }) {
+  const { trip, combos, me, act, selected, setSelected, goTo, loading, holidays, verify } = props;
   const [showAll, setShowAll] = useState(false);
 
   if (!trip.participants.length) {
@@ -23,7 +30,6 @@ export function DatesTab(props: TabProps & { loading: boolean; calendars: Calend
   }
 
   const voters = (key: string) => trip.votes.find((v) => v.key === key)?.voters ?? [];
-  const canDeep = providers?.available.some((p) => (p.id === 'serpapi' || p.id === 'duffel') && p.configured) && !providers.available.find((p) => p.id === 'travelpayouts')?.configured;
   const others = combos.filter((c) => c.key !== selected?.key).slice(0, showAll ? 8 : 3);
   const best = combos[0];
 
@@ -34,13 +40,6 @@ export function DatesTab(props: TabProps & { loading: boolean; calendars: Calend
         <p className="text-ink-500">Comparamos los vuelos de todos, día por día, y buscamos las fechas que le salen más baratas al grupo.</p>
       </div>
 
-      {canDeep && !deep && (
-        <button className="btn-outline w-full justify-between rounded-2xl py-3 text-left" onClick={() => setDeep(true)}>
-          <span className="flex items-center gap-2"><Search size={16} /> Consultar precios reales para cada día</span>
-          <span className="text-xs font-normal text-ink-500">~{travelers.length * 2 * Math.min(31, dateRange(trip.windowStart, trip.windowEnd).length)} búsquedas</span>
-        </button>
-      )}
-
       {loading ? (
         <div className="skeleton h-80 rounded-3xl" />
       ) : !selected ? (
@@ -48,7 +47,7 @@ export function DatesTab(props: TabProps & { loading: boolean; calendars: Calend
           Puede que alguien no pueda ningún día, o que la ventana sea más corta que el viaje. Cambiá las fechas en <b>Más → Ajustes</b>.
         </Empty>
       ) : (
-        <Recommendation c={selected} isBest={selected.key === best?.key} trip={trip} voters={voters(selected.key)} meId={me?.id} holidays={holidays}
+        <Recommendation c={selected} isBest={selected.key === best?.key} verify={verify} topKeys={[selected.key, ...combos.filter((c) => c.key !== selected.key).slice(0, 2).map((c) => c.key)]} trip={trip} voters={voters(selected.key)} meId={me?.id} holidays={holidays}
           onVote={me ? () => act({ type: 'toggleVote', key: selected.key, participantId: me.id }) : undefined}
           onNext={() => goTo('pasajes')} diff={best ? selected.groupTotal - best.groupTotal : 0} />
       )}
@@ -69,7 +68,7 @@ export function DatesTab(props: TabProps & { loading: boolean; calendars: Calend
                     </span>
                     {v.length > 0 && <span className="chip bg-[var(--t-soft)] text-[var(--t-ink)]"><ThumbsUp size={11} /> {v.length}</span>}
                     <span className="text-right">
-                      <span className="block font-bold tabular-nums">{compactMoney(c.groupTotal)}</span>
+                      <span className="flex items-center justify-end gap-1 font-bold tabular-nums">{verify.isReal(c) && <BadgeCheck size={14} className="text-emerald-600" />}{compactMoney(c.groupTotal)}</span>
                       <span className={`text-xs ${diff > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{diff > 0 ? `+${compactMoney(diff)}` : 'la más barata'}</span>
                     </span>
                   </button>
@@ -87,7 +86,9 @@ export function DatesTab(props: TabProps & { loading: boolean; calendars: Calend
   );
 }
 
-function Recommendation({ c, isBest, trip, voters, meId, holidays, onVote, onNext, diff }: { c: DateCombo; isBest: boolean; trip: TabProps['trip']; voters: string[]; meId?: string; holidays: Map<string, string>; onVote?: () => void; onNext: () => void; diff: number }) {
+function Recommendation({ c, isBest, trip, voters, meId, holidays, onVote, onNext, diff, verify, topKeys }: { c: DateCombo; isBest: boolean; trip: TabProps['trip']; voters: string[]; meId?: string; holidays: Map<string, string>; onVote?: () => void; onNext: () => void; diff: number; verify: Verify; topKeys: string[] }) {
+  const real = verify.isReal(c);
+  const cost = verify.cost(topKeys);
   const max = Math.max(1, ...c.quotes.map((q) => q.total ?? 0));
   const voted = meId && voters.includes(meId);
   const people = c.quotes.filter((q) => !q.local).length || 1;
@@ -98,6 +99,7 @@ function Recommendation({ c, isBest, trip, voters, meId, holidays, onVote, onNex
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="chip bg-white text-[var(--t-ink)] shadow-sm">{isBest ? '⭐ La más conveniente' : diff > 0 ? `Elegida · +${compactMoney(diff)} vs. la más barata` : 'Elegida'}</span>
           {holiday && <span className="chip bg-violet-100 text-violet-800">🎉 {holiday}</span>}
+          {real ? <span className="chip bg-emerald-50 text-emerald-700"><BadgeCheck size={12} /> Precios reales</span> : <span className="chip bg-amber-50 text-amber-800">Precios estimados</span>}
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <BigDate label="Llegan" d={c.arrive} />
@@ -130,6 +132,18 @@ function Recommendation({ c, isBest, trip, voters, meId, holidays, onVote, onNex
           );
         })}
       </div>
+
+      {verify.canVerify && (!real || cost > 0) && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-ink-100 bg-amber-50/60 px-5 py-3 sm:px-6">
+          <p className="flex-1 text-sm text-amber-900">
+            {real ? 'Confirmá también las otras opciones para compararlas bien.' : 'Para elegir rápido estimamos los precios. Confirmá las 3 mejores opciones con precios reales de Google Flights.'}
+          </p>
+          <button className="btn bg-white py-2 text-ink-900 shadow-sm" onClick={() => verify.run(topKeys)} disabled={verify.loading}>
+            {verify.loading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Confirmar precios
+            <span className="text-xs font-normal text-ink-500">({cost} búsq.)</span>
+          </button>
+        </div>
+      )}
 
       <div className="flex gap-2 border-t border-ink-100 p-4 sm:px-6">
         {onVote && (

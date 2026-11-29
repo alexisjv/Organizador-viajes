@@ -82,3 +82,56 @@ export function useSearch(from: string | null, to: string[], date: string | null
   }, [k]);
   return s;
 }
+
+/** Tramos (persona, sentido, fecha) que hacen falta para confirmar una combinación de fechas. */
+export function legsFor(trip: Trip, keys: string[]) {
+  const legs = new Map<string, { from: string; to: string[]; date: string }>();
+  for (const key of keys) {
+    const [arrive, depart] = key.split('_');
+    for (const p of trip.participants) {
+      if (isLocal(p, trip)) continue;
+      legs.set(`${p.origin}>${arrive}`, { from: p.origin, to: trip.destinations, date: arrive });
+      legs.set(`${trip.destinations[0]}>${p.origin}>${depart}`, { from: trip.destinations[0], to: [p.origin], date: depart });
+    }
+  }
+  return [...legs.values()];
+}
+
+/**
+ * Confirma con búsquedas en vivo las fechas pedidas. Devuelve calendarios con esos días
+ * (precio real más bajo) y un set "desde-hasta-fecha" de los tramos ya confirmados.
+ */
+export function useVerified(trip: Trip, keys: string[]) {
+  const legs = useMemo(() => legsFor(trip, keys), [trip, keys]);
+  const sig = legs.map((l) => `${l.from}>${l.to.join(',')}>${l.date}`).sort().join('|');
+  const [state, setState] = useState<{ sig: string; cals: CalendarResult[]; real: Set<string>; loading: boolean }>({ sig: '', cals: [], real: new Set(), loading: false });
+
+  useEffect(() => {
+    if (!legs.length) return;
+    let alive = true;
+    setState((s) => ({ ...s, loading: true }));
+    Promise.all(legs.map((l) => once(`s:${l.from}:${l.to.join(',')}:${l.date}`, () => api.search(l.from, l.to, l.date)).catch(() => null))).then((results) => {
+      if (!alive) return;
+      const byRoute = new Map<string, CalendarResult>();
+      const real = new Set<string>();
+      results.forEach((r, i) => {
+        if (!r || r.provider === 'demo') return;
+        const l = legs[i];
+        for (const to of l.to) {
+          const opts = r.options.filter((o) => (l.to.length > 1 ? o.to === to : true));
+          const best = opts.reduce<number | null>((m, o) => (m == null || o.price < m ? o.price : m), null);
+          const k = `${l.from}-${to}`;
+          const cal = byRoute.get(k) ?? { provider: r.provider, from: l.from, to, days: [] };
+          cal.days.push({ date: l.date, price: best, airline: opts[0]?.airlines[0], stops: opts[0]?.stops });
+          byRoute.set(k, cal);
+          real.add(`${l.from}-${to}-${l.date}`);
+        }
+      });
+      setState({ sig, cals: [...byRoute.values()], real, loading: false });
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+
+  return { ...state, loading: state.loading || (legs.length > 0 && state.sig !== sig), count: legs.length };
+}

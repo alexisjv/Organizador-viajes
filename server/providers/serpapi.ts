@@ -86,6 +86,7 @@ export async function serpapiSearch(key: string, from: string, to: string, date:
         fetchedAt: now,
       } satisfies FlightOption;
     });
+  options.sort((a, b) => a.price - b.price);
   const lvl = data.price_insights?.price_level;
   return {
     provider: 'serpapi',

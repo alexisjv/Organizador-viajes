@@ -192,3 +192,40 @@ export function settle(trip: Trip) {
   }
   return out;
 }
+
+/**
+ * Reemplaza en los calendarios estimados los días que ya tienen precio real
+ * (por ejemplo, confirmados con una búsqueda en vivo).
+ */
+export function overrideCalendars(base: CalendarResult[], real: CalendarResult[]): CalendarResult[] {
+  // 1) Calibrar: si los estimados están corridos respecto de los precios reales ya confirmados,
+  //    se ajustan por la mediana de la relación real/estimado (por ruta, o global si no hay).
+  const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+  const ratios = new Map<string, number[]>();
+  for (const r of real) {
+    const b = base.find((c) => c.from === r.from && c.to === r.to && c.provider === 'demo');
+    for (const d of r.days) {
+      const est = b?.days.find((x) => x.date === d.date)?.price;
+      if (d.price && est) ratios.set(`${r.from}-${r.to}`, [...(ratios.get(`${r.from}-${r.to}`) ?? []), d.price / est]);
+    }
+  }
+  const global = median([...ratios.values()].flat());
+  const out = base.map((c) => {
+    const f = c.provider === 'demo' ? median(ratios.get(`${c.from}-${c.to}`) ?? []) ?? global : null;
+    return { ...c, days: c.days.map((d) => (f && d.price != null ? { ...d, price: Math.round(d.price * f) } : d)) };
+  });
+  // 2) Reemplazar los días confirmados por su precio real.
+  for (const r of real) {
+    let target = out.find((c) => c.from === r.from && c.to === r.to);
+    if (!target) {
+      target = { ...r, days: [] };
+      out.push(target);
+    }
+    for (const d of r.days) {
+      const i = target.days.findIndex((x) => x.date === d.date);
+      if (i >= 0) target.days[i] = d;
+      else target.days.push(d);
+    }
+  }
+  return out;
+}

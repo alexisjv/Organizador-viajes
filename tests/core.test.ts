@@ -112,3 +112,12 @@ test('demo genera vuelos coherentes (llegada después de salida, escala vía AEP
     if (f.stops) assert.equal(f.segments[0].to, 'AEP');
   }
 });
+
+test('overrideCalendars calibra estimados y respeta precios reales', async () => {
+  const { overrideCalendars } = await import('../shared/matching');
+  const base = [cal('COR', 'SLA', { '2027-03-01': 100, '2027-03-02': 100 })];
+  const real: CalendarResult[] = [{ provider: 'serpapi', from: 'COR', to: 'SLA', days: [{ date: '2027-03-01', price: 300 }] }];
+  const out = overrideCalendars(base, real)[0].days;
+  assert.equal(out.find((d) => d.date === '2027-03-01')!.price, 300);
+  assert.equal(out.find((d) => d.date === '2027-03-02')!.price, 300); // estimado x3
+});

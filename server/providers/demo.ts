@@ -37,7 +37,8 @@ function basePrice(from: string, to: string, date: string) {
   const lead = Math.max(0, (Date.parse(date) - Date.now()) / 86_400_000);
   const leadFactor = lead < 7 ? 1.45 : lead < 21 ? 1.15 : lead > 90 ? 0.9 : 1;
   const r = rand(`${from}${to}${date}`)();
-  return (38_000 + km * 58) * weekend * leadFactor * (0.85 + r * 0.35);
+  // Calibrado con tarifas reales de cabotaje vistas en Google Flights (nov. 2026, ida, en ARS).
+  return (95_000 + km * 140) * weekend * leadFactor * (0.85 + r * 0.35);
 }
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
