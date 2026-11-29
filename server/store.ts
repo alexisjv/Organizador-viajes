@@ -8,8 +8,10 @@ import path from 'node:path';
 import type { Trip } from '../shared/types';
 import { applyAction, normalizeTrip, type TripAction } from '../shared/actions';
 
-const SB_URL = process.env.SUPABASE_URL?.trim().replace(/\/$/, '');
-const SB_KEY = (process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+// Se aceptan los nombres más comunes, por si se cargaron con otro nombre en el hosting.
+const env = (...names: string[]) => names.map((n) => process.env[n]?.trim()).find(Boolean);
+const SB_URL = env('SUPABASE_URL', 'SUPABASE_PROJECT_URL')?.replace(/\/rest\/v1\/?$/, '').replace(/\/$/, '');
+const SB_KEY = env('SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_KEY', 'SUPABASE_KEY');
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/$/, '');
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 export const storeKind: 'supabase' | 'upstash' | 'archivo' = SB_URL && SB_KEY ? 'supabase' : REDIS_URL && REDIS_TOKEN ? 'upstash' : 'archivo';
@@ -119,12 +121,20 @@ export async function deleteTrip(id: string) {
 }
 
 /** Chequeo de salud: confirma que la base responde (para el diagnóstico de /api/providers). */
-export async function storageHealth(): Promise<{ kind: typeof storeKind; ok: boolean; error?: string }> {
+export async function storageHealth() {
+  // Sólo NOMBRES de variables (nunca valores), para diagnosticar una configuración incompleta.
+  const seen = Object.keys(process.env).filter((k) => /SUPABASE|UPSTASH/i.test(k)).sort();
+  const hint =
+    storeKind !== 'archivo' ? undefined
+    : seen.length === 0 ? 'El servidor no ve ninguna variable de Supabase: revisá que estén guardadas en este servicio y que se haya reiniciado.'
+    : !SB_URL ? 'Falta SUPABASE_URL (o está vacía).'
+    : !SB_KEY ? 'Falta la clave: SUPABASE_SECRET_KEY (o está vacía).'
+    : undefined;
   try {
     if (storeKind === 'supabase') await supabase('GET', '?select=id&limit=1');
     else if (storeKind === 'upstash') await redis(['PING']);
-    return { kind: storeKind, ok: true };
+    return { kind: storeKind, ok: true, variables: seen, hint };
   } catch (e) {
-    return { kind: storeKind, ok: false, error: (e as Error).message };
+    return { kind: storeKind, ok: false, error: (e as Error).message, variables: seen, hint };
   }
 }
