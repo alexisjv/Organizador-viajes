@@ -7,7 +7,7 @@ export function Avatar({ p, size = 32, ring }: { p: Pick<Participant, 'name' | '
   const initials = p.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${ring ? 'ring-2 ring-white' : ''}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${ring ? 'ring-2 ring-paper' : ''}`}
       style={{ width: size, height: size, background: p.color, fontSize: size * 0.38 }}
       title={p.name}
     >
@@ -74,7 +74,7 @@ export function AirportSelect({ value, onChange, placeholder = 'Ciudad o aeropue
         </span>
       </button>
       {open && (
-        <div className="absolute z-50 mt-1 w-full animate-pop overflow-hidden rounded-xl border border-ink-100 bg-white shadow-lift">
+        <div className="absolute z-50 mt-1 w-full animate-pop overflow-hidden rounded-xl border border-ink-100 bg-paper shadow-lift">
           <input autoFocus className="w-full border-b border-ink-100 px-3.5 py-2.5 text-sm outline-none" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
           <ul className="scrollbar-thin max-h-64 overflow-y-auto py-1">
             {list.map((a: Airport) => (

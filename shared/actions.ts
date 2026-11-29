@@ -1,6 +1,6 @@
 // Acciones sobre un viaje. El servidor las aplica de a una (atómicamente) para que varias
 // personas puedan editar el mismo viaje a la vez sin pisarse los cambios.
-import type { ChecklistItem, Expense, FlightOption, Participant, Trip } from './types';
+import type { Activity, ChecklistItem, Expense, FlightOption, Lodging, PackingItem, Participant, Trip } from './types';
 
 export const PALETTE = ['#0ea5e9', '#f97316', '#10b981', '#a855f7', '#ef4444', '#eab308', '#14b8a6', '#ec4899', '#6366f1', '#84cc16', '#f43f5e', '#06b6d4'];
 
@@ -15,10 +15,22 @@ export type TripAction =
   | { type: 'removeExpense'; id: string }
   | { type: 'addChecklist'; item: ChecklistItem }
   | { type: 'toggleChecklist'; id: string }
-  | { type: 'removeChecklist'; id: string };
+  | { type: 'removeChecklist'; id: string }
+  | { type: 'setLodging'; lodging: Lodging | null }
+  | { type: 'addActivity'; activity: Activity }
+  | { type: 'removeActivity'; id: string }
+  | { type: 'toggleAttend'; id: string; participantId: string }
+  | { type: 'addPacking'; items: PackingItem[] }
+  | { type: 'togglePacked'; id: string; participantId: string }
+  | { type: 'removePacking'; id: string };
+
+/** Completa campos que los viajes creados con versiones anteriores no tenían. */
+export function normalizeTrip(t: Trip): Trip {
+  return { ...t, activities: t.activities ?? [], packing: t.packing ?? [], checklist: t.checklist ?? [], expenses: t.expenses ?? [], votes: t.votes ?? [] };
+}
 
 export function applyAction(trip: Trip, a: TripAction): Trip {
-  const t: Trip = structuredClone(trip);
+  const t: Trip = normalizeTrip(structuredClone(trip));
   switch (a.type) {
     case 'updateTrip':
       Object.assign(t, a.patch);
@@ -78,6 +90,39 @@ export function applyAction(trip: Trip, a: TripAction): Trip {
     }
     case 'removeChecklist':
       t.checklist = t.checklist.filter((c) => c.id !== a.id);
+      break;
+    case 'setLodging':
+      t.lodging = a.lodging ?? undefined;
+      break;
+    case 'addActivity':
+      t.activities.push(a.activity);
+      t.activities.sort((x, y) => `${x.date}${x.time ?? '99'}`.localeCompare(`${y.date}${y.time ?? '99'}`));
+      break;
+    case 'removeActivity':
+      t.activities = t.activities.filter((x) => x.id !== a.id);
+      break;
+    case 'toggleAttend': {
+      const x = t.activities.find((y) => y.id === a.id);
+      if (x) x.attendees = x.attendees.includes(a.participantId) ? x.attendees.filter((p) => p !== a.participantId) : [...x.attendees, a.participantId];
+      break;
+    }
+    case 'addPacking': {
+      const have = new Set(t.packing.map((p) => p.text.toLowerCase()));
+      for (const it of a.items) {
+        const k = it.text.toLowerCase();
+        if (have.has(k)) continue;
+        have.add(k);
+        t.packing.push(it);
+      }
+      break;
+    }
+    case 'togglePacked': {
+      const x = t.packing.find((y) => y.id === a.id);
+      if (x) x.doneBy = x.doneBy.includes(a.participantId) ? x.doneBy.filter((p) => p !== a.participantId) : [...x.doneBy, a.participantId];
+      break;
+    }
+    case 'removePacking':
+      t.packing = t.packing.filter((x) => x.id !== a.id);
       break;
   }
   t.updatedAt = new Date().toISOString();

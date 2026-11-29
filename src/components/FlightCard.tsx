@@ -44,7 +44,7 @@ export function FlightCard({
   const nextDay = f.arrival.slice(0, 10) > f.departure.slice(0, 10);
   const late = arrivalTarget && !nextDay && time(f.arrival) > arrivalTarget;
   return (
-    <div className={`group relative rounded-xl border bg-white p-3.5 transition ${selected ? 'border-[var(--t-from)] ring-4 ring-[var(--t-soft)]' : 'border-ink-100 hover:border-celeste-200 hover:shadow-card'}`}>
+    <div className={`group relative rounded-xl border bg-paper p-3.5 transition ${selected ? 'border-[var(--t-from)] ring-4 ring-[var(--t-soft)]' : 'border-ink-100 hover:border-celeste-200 hover:shadow-card'}`}>
       {highlight && <span className="chip absolute -top-2.5 left-3 bg-sol-400 text-ink-900 shadow-sm">{highlight}</span>}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -61,7 +61,7 @@ export function FlightCard({
               <span className="text-[11px] text-ink-500">{duration(f.durationMin)}</span>
               <div className="relative my-1 h-px w-full bg-ink-300">
                 <Plane size={12} className="absolute -top-1.5 right-0 rotate-90 text-ink-500" />
-                {f.stops > 0 && <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-white bg-sol-500" />}
+                {f.stops > 0 && <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-paper bg-sol-500" />}
               </div>
               <span className={`text-[11px] font-semibold ${f.stops ? 'text-sol-600' : 'text-emerald-600'}`}>
                 {f.stops ? `${f.stops} escala${f.stops > 1 ? 's' : ''} · ${f.segments.slice(0, -1).map((s) => s.to).join(', ')}` : 'Directo'}

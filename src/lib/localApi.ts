@@ -2,9 +2,9 @@
 // y los viajes guardados en este dispositivo. Se usa para la vista previa que corre en un
 // celular sin instalar nada. La app completa usa `api.ts` contra el servidor.
 import { customAlphabet } from 'nanoid';
-import { applyAction, defaultChecklist, type TripAction } from '../../shared/actions';
+import { applyAction, defaultChecklist, normalizeTrip, type TripAction } from '../../shared/actions';
 import { addDays } from '../../shared/matching';
-import type { ProviderStatus, Trip } from '../../shared/types';
+import type { ProviderStatus, Trip, WeatherResult } from '../../shared/types';
 import { demoCalendar, demoSearch } from '../../server/providers/demo';
 
 const newId = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
@@ -62,13 +62,16 @@ export const localApi = {
   bookingOptions: async (): Promise<{ seller: string; price?: number; url: string; postData?: string }[]> => {
     throw new Error('Disponible con la clave de SerpApi en la versión con servidor');
   },
+  weather: async (): Promise<WeatherResult> => {
+    throw new Error('El clima real aparece en la app publicada');
+  },
   createTrip: async (t: Partial<Trip>) => {
     const now = new Date().toISOString();
     const trip: Trip = {
       id: newId(), name: t.name ?? 'Viaje', emoji: t.emoji ?? '✈️', purpose: t.purpose ?? 'ocio',
       destinationProvince: t.destinationProvince ?? '', destinations: t.destinations ?? [],
       windowStart: t.windowStart!, windowEnd: t.windowEnd!, nights: t.nights ?? 3, flexibleNights: t.flexibleNights ?? 0,
-      arrivalTarget: t.arrivalTarget, participants: [], votes: [], expenses: [], checklist: defaultChecklist(t.purpose ?? 'ocio'),
+      arrivalTarget: t.arrivalTarget, participants: [], votes: [], expenses: [], checklist: defaultChecklist(t.purpose ?? 'ocio'), activities: [], packing: [],
       createdAt: now, updatedAt: now,
     };
     load()[trip.id] = trip;
@@ -78,7 +81,7 @@ export const localApi = {
   getTrip: async (id: string) => {
     const t = load()[id];
     if (!t) throw new Error('Viaje no encontrado');
-    return t;
+    return normalizeTrip(t);
   },
   act: async (id: string, a: TripAction) => {
     const t = load()[id];

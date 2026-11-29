@@ -17,7 +17,7 @@ export function GroupTab({ trip, act, me, onJoin, onInvite, goTo }: TabProps & {
   const cities = new Set(trip.participants.map((p) => airportByIata(p.origin)?.city)).size;
 
   return (
-    <div className="grid gap-5 md:grid-cols-[1fr_1.1fr]">
+    <div className="grid gap-5 md:grid-cols-[1fr_1.1fr] [&>*]:min-w-0">
       <section className="space-y-4">
         <div>
           <h2 className="text-2xl font-extrabold">¿Quiénes van?</h2>

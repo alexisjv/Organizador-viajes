@@ -13,7 +13,7 @@ export function ExtrasTab({ trip, act, me }: TabProps) {
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-extrabold">Más cosas del viaje</h2>
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-5">
           <Expenses trip={trip} act={act} me={me} />
           {!STANDALONE && <CalendarExport trip={trip} me={me} />}

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarHeart, Check, ChevronLeft, Loader2, MoreHorizontal, Share2, Ticket, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarHeart, Check, ChevronLeft, Loader2, Luggage, MoreHorizontal, Share2, Ticket, Users } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { airportByIata } from '../../shared/airports';
 import { findBestCombos, isLocal, overrideCalendars, type DateCombo } from '../../shared/matching';
@@ -9,13 +9,16 @@ import { AirportSelect, Avatar, CopyButton, Modal } from '../components/ui';
 import { dayLabel } from '../lib/format';
 import { navigate } from '../lib/router';
 import { STANDALONE } from '../lib/env';
-import { Landscape, regionOf, THEMES } from '../lib/theme';
+import { Landscape, regionOf, THEMES, themeVars } from '../lib/theme';
 import { legsFor, useGroupCalendars, useHolidays, useProviders, useVerified } from '../lib/useData';
 import { getMe, rememberTrip, setMe, useTrip } from '../lib/useTrip';
 import { GroupTab } from './tabs/GroupTab';
 import { DatesTab } from './tabs/DatesTab';
 import { TicketsTab } from './tabs/TicketsTab';
 import { ExtrasTab } from './tabs/ExtrasTab';
+import { TravelTab } from './tabs/TravelTab';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { Clouds } from '../lib/theme';
 
 export type Act = (a: TripAction) => Promise<void>;
 export interface TabProps {
@@ -33,9 +36,10 @@ const STEPS = [
   { id: 'grupo', n: 1, label: 'Quiénes van', short: 'Grupo', icon: Users },
   { id: 'fechas', n: 2, label: 'Cuándo', short: 'Fechas', icon: CalendarHeart },
   { id: 'pasajes', n: 3, label: 'Pasajes', short: 'Pasajes', icon: Ticket },
+  { id: 'viaje', n: 4, label: 'El viaje', short: 'Viaje', icon: Luggage },
 ] as const;
 export type TabId = (typeof STEPS)[number]['id'] | 'mas';
-const ALL: TabId[] = ['grupo', 'fechas', 'pasajes', 'mas'];
+const ALL: TabId[] = ['grupo', 'fechas', 'pasajes', 'viaje', 'mas'];
 
 export function TripPage({ id }: { id: string }) {
   const { trip, error, act } = useTrip(id);
@@ -57,6 +61,13 @@ export function TripPage({ id }: { id: string }) {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
+  const autoTab = useRef(false);
+  useEffect(() => {
+    if (!trip || autoTab.current || location.hash.slice(1)) return;
+    autoTab.current = true;
+    const tr = trip.participants.filter((p) => !isLocal(p, trip));
+    if (tr.length && tr.every((p) => p.status === 'comprado')) setTab('viaje');
+  }, [trip]);
   const go = (t: TabId) => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   const me = trip?.participants.find((p) => p.id === meId);
@@ -64,7 +75,7 @@ export function TripPage({ id }: { id: string }) {
     if (trip && !me && !shareOpen) setJoinOpen(true);
   }, [trip?.id, me, shareOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const emptyTrip = useMemo<Trip>(() => ({ id, name: '', emoji: '', purpose: 'ocio', destinationProvince: '', destinations: [], windowStart: '2000-01-01', windowEnd: '2000-01-01', nights: 1, flexibleNights: 0, participants: [], votes: [], expenses: [], checklist: [], createdAt: '', updatedAt: '' }), [id]);
+  const emptyTrip = useMemo<Trip>(() => ({ id, name: '', emoji: '', purpose: 'ocio', destinationProvince: '', destinations: [], windowStart: '2000-01-01', windowEnd: '2000-01-01', nights: 1, flexibleNights: 0, participants: [], votes: [], expenses: [], checklist: [], activities: [], packing: [], createdAt: '', updatedAt: '' }), [id]);
   const t = trip ?? emptyTrip;
   const holidays = useHolidays(t.windowStart, t.windowEnd);
   const cal = useGroupCalendars(t, false);
@@ -126,18 +137,21 @@ export function TripPage({ id }: { id: string }) {
     grupo: trip.participants.length ? `${trip.participants.length} ${trip.participants.length === 1 ? 'persona' : 'personas'}` : 'Sumá gente',
     fechas: selected ? `${dayLabel(selected.arrive)} → ${dayLabel(selected.depart)}` : 'A definir',
     pasajes: travelers.length ? `${ready} de ${travelers.length} listos` : '—',
+    viaje: trip.lodging ? trip.lodging.name : 'Alojamiento, agenda, valija',
   };
   const done: Record<string, boolean> = {
     grupo: trip.participants.length >= 2,
     fechas: trip.votes.length > 0,
     pasajes: travelers.length > 0 && ready === travelers.length,
+    viaje: false,
   };
   const props: TabProps = { trip, act, me, combos, selected, setSelected: setSelectedKey, holidays, goTo: go };
 
   return (
-    <div className="min-h-screen pb-28 md:pb-12" style={{ ['--t-from' as string]: theme.from, ['--t-to' as string]: theme.to, ['--t-soft' as string]: theme.soft, ['--t-ink' as string]: theme.ink }}>
+    <div className="themed min-h-screen pb-28 md:pb-12" style={themeVars(theme)}>
       {/* PORTADA DEL DESTINO */}
       <header className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, ${theme.from}, ${theme.to})` }}>
+        <Clouds />
         <Landscape region={region} className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full sm:h-24" />
         <div className="relative mx-auto max-w-5xl px-4 pb-12 pt-4 sm:px-6 sm:pb-16">
           <div className="flex items-center justify-between">
@@ -145,6 +159,7 @@ export function TripPage({ id }: { id: string }) {
               <ChevronLeft size={18} /> <span className="font-display font-extrabold">Rumbo Común</span>
             </button>
             <div className="flex items-center gap-2">
+              <ThemeToggle />
               <button className="btn bg-white px-4 py-2 font-bold hover:bg-white/90" style={{ color: theme.ink }} onClick={() => setShareOpen(true)}>
                 <Share2 size={16} /> Invitar
               </button>
@@ -167,25 +182,27 @@ export function TripPage({ id }: { id: string }) {
           <div className="mt-4 flex items-center gap-3">
             <div className="flex -space-x-2">
               {trip.participants.slice(0, 6).map((p) => <Avatar key={p.id} p={p} size={30} ring />)}
-              {trip.participants.length > 6 && <span className="grid h-[30px] w-[30px] place-items-center rounded-full bg-white/25 text-xs font-bold ring-2 ring-white">+{trip.participants.length - 6}</span>}
+              {trip.participants.length > 6 && <span className="grid h-[30px] w-[30px] place-items-center rounded-full bg-white/25 text-xs font-bold ring-2 ring-paper">+{trip.participants.length - 6}</span>}
             </div>
             <span className="text-sm text-white/85">{trip.nights} noches · entre el {dayLabel(trip.windowStart)} y el {dayLabel(trip.windowEnd)}</span>
           </div>
         </div>
       </header>
 
-      {/* PASOS (escritorio) */}
-      <nav className="relative z-10 mx-auto -mt-6 hidden max-w-5xl px-6 md:block">
-        <div className="card flex items-stretch gap-1 p-1.5">
+      {/* PASOS (escritorio): una ruta con un avión que vuela hasta el paso actual */}
+      <nav className="relative z-10 mx-auto -mt-7 hidden max-w-5xl px-6 md:block">
+        <div className="card relative flex items-stretch gap-1 p-1.5">
+          <div className="pointer-events-none absolute left-[12%] right-[22%] top-[1.05rem] border-t-2 border-dashed border-ink-100" aria-hidden />
+          <span className="pointer-events-none absolute top-[0.35rem] text-lg transition-[left] duration-700 ease-out" style={{ left: `calc(${(Math.max(0, STEPS.findIndex((s) => s.id === tab)) / STEPS.length) * 82 + 6}% )` }} aria-hidden>✈️</span>
           {STEPS.map((s) => {
             const on = tab === s.id;
             return (
-              <button key={s.id} onClick={() => go(s.id)} className={`flex flex-1 items-center gap-3 rounded-[1.25rem] px-4 py-3 text-left transition ${on ? 'bg-[var(--t-soft)]' : 'hover:bg-ink-50'}`}>
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-extrabold ${done[s.id] ? 'bg-emerald-500 text-white' : on ? 'text-white' : 'bg-ink-100 text-ink-500'}`} style={on && !done[s.id] ? { background: theme.from } : undefined}>
-                  {done[s.id] ? <Check size={18} /> : s.n}
+              <button key={s.id} onClick={() => go(s.id)} className={`relative flex flex-1 items-center gap-3 rounded-[1.25rem] px-3 pb-3 pt-6 text-left transition ${on ? 'bg-[var(--t-soft)]' : 'hover:bg-ink-50'}`}>
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-extrabold transition ${done[s.id] ? 'bg-emerald-500 text-white' : on ? 'scale-110 text-white shadow-lift' : 'bg-ink-100 text-ink-500'}`} style={on && !done[s.id] ? { background: theme.from } : undefined}>
+                  {done[s.id] ? <Check size={18} /> : <s.icon size={17} />}
                 </span>
                 <span className="min-w-0">
-                  <span className={`block font-bold ${on ? '' : 'text-ink-700'}`} style={on ? { color: theme.ink } : undefined}>{s.label}</span>
+                  <span className={`block font-bold ${on ? 'text-[var(--t-ink)]' : 'text-ink-700'}`}>{s.label}</span>
                   <span className="block truncate text-xs text-ink-500">{status[s.id]}</span>
                 </span>
               </button>
@@ -209,17 +226,18 @@ export function TripPage({ id }: { id: string }) {
           {tab === 'grupo' && <GroupTab {...props} onJoin={() => setJoinOpen(true)} onInvite={() => setShareOpen(true)} />}
           {tab === 'fechas' && <DatesTab {...props} loading={cal.loading} calendars={cals} verify={verify} />}
           {tab === 'pasajes' && <TicketsTab {...props} />}
+          {tab === 'viaje' && <TravelTab {...props} />}
           {tab === 'mas' && <ExtrasTab {...props} />}
         </div>
       </main>
 
       {/* PASOS (celular) */}
-      <nav className="fixed inset-x-0 bottom-0 z-[900] border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <div className="grid grid-cols-4">
+      <nav className="fixed inset-x-0 bottom-0 z-[900] border-t border-ink-100 bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <div className="grid grid-cols-5">
           {[...STEPS, { id: 'mas' as const, n: 0, label: 'Más', short: 'Más', icon: MoreHorizontal }].map((s) => {
             const on = tab === s.id;
             return (
-              <button key={s.id} onClick={() => go(s.id)} className="relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold" style={{ color: on ? theme.from : '#5b6b80' }}>
+              <button key={s.id} onClick={() => go(s.id)} className="relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold" style={{ color: on ? theme.from : 'rgb(var(--c-ink-500))' }}>
                 <span className="relative">
                   <s.icon size={22} strokeWidth={on ? 2.4 : 2} />
                   {s.id !== 'mas' && done[s.id] && <span className="absolute -right-1.5 -top-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-emerald-500 text-white"><Check size={9} strokeWidth={4} /></span>}

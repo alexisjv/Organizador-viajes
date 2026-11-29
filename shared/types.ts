@@ -91,6 +91,30 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+export interface Lodging {
+  name: string;
+  address: string;
+  checkIn?: string; // "HH:mm"
+  checkOut?: string;
+  notes?: string;
+}
+
+export interface Activity {
+  id: string;
+  date: string; // YYYY-MM-DD
+  time?: string; // HH:mm
+  title: string;
+  place?: string;
+  attendees: string[]; // participant ids
+}
+
+export interface PackingItem {
+  id: string;
+  text: string;
+  category: 'documentos' | 'ropa' | 'tecnologia' | 'salud' | 'trabajo' | 'otros';
+  doneBy: string[]; // quiénes ya lo guardaron en la valija
+}
+
 export interface Trip {
   id: string;
   name: string;
@@ -107,6 +131,9 @@ export interface Trip {
   votes: DateVote[];
   expenses: Expense[];
   checklist: ChecklistItem[];
+  lodging?: Lodging;
+  activities: Activity[];
+  packing: PackingItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -114,4 +141,19 @@ export interface Trip {
 export interface ProviderStatus {
   active: ProviderId;
   available: { id: ProviderId; label: string; configured: boolean; realtime: boolean; description: string }[];
+}
+
+export interface WeatherDay {
+  date: string;
+  max: number | null;
+  min: number | null;
+  rainProb: number | null; // %
+  rainMm: number | null;
+  code: number | null; // código WMO
+}
+
+export interface WeatherResult {
+  kind: 'pronostico' | 'historico'; // pronóstico real o lo que hizo esos mismos días el año pasado
+  days: WeatherDay[];
+  source: string;
 }

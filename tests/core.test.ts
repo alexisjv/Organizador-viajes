@@ -11,7 +11,7 @@ import type { CalendarResult, FlightOption, Trip } from '../shared/types';
 const baseTrip = (): Trip => ({
   id: 't1', name: 'Test', emoji: '✈️', purpose: 'trabajo', destinationProvince: 'Salta', destinations: ['SLA'],
   windowStart: '2027-03-01', windowEnd: '2027-03-10', nights: 3, flexibleNights: 0,
-  participants: [], votes: [], expenses: [], checklist: [], createdAt: '', updatedAt: '',
+  participants: [], votes: [], expenses: [], checklist: [], activities: [], packing: [], createdAt: '', updatedAt: '',
 });
 
 const cal = (from: string, to: string, prices: Record<string, number>): CalendarResult => ({
@@ -120,4 +120,19 @@ test('overrideCalendars calibra estimados y respeta precios reales', async () =>
   const out = overrideCalendars(base, real)[0].days;
   assert.equal(out.find((d) => d.date === '2027-03-01')!.price, 300);
   assert.equal(out.find((d) => d.date === '2027-03-02')!.price, 300); // estimado x3
+});
+
+test('el calendario .ics trae alarmas de check-in y la agenda', async () => {
+  const { buildIcs } = await import('../src/lib/exporters');
+  let t = baseTrip();
+  t = applyAction(t, { type: 'addParticipant', participant: { id: 'a', name: 'Ana', origin: 'COR' } });
+  const f = demoSearch('COR', 'SLA', '2027-03-04').options[0];
+  t = applyAction(t, { type: 'chooseFlight', participantId: 'a', direction: 'ida', flight: f });
+  t = applyAction(t, { type: 'addActivity', activity: { id: 'x', date: '2027-03-05', time: '10:00', title: 'Reunión, sala 1', attendees: ['a'] } });
+  const ics = buildIcs(t, t.participants);
+  assert.match(ics, /TRIGGER:-PT48H/);
+  assert.match(ics, /TRIGGER:-PT3H/);
+  assert.match(ics, /SUMMARY:Reunión\\, sala 1/);
+  assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, f.segments.length + 1);
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
 });

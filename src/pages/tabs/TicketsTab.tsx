@@ -13,6 +13,7 @@ import { useSearch } from '../../lib/useData';
 import { STANDALONE } from '../../lib/env';
 import type { TabProps } from '../TripPage';
 import { Empty } from './DatesTab';
+import { celebrate } from '../../components/Confetti';
 
 type Dir = 'ida' | 'vuelta';
 const MODES = [
@@ -79,13 +80,13 @@ export function TicketsTab({ trip, act, me, selected, setSelected, goTo }: TabPr
       <div className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
         <div className="flex rounded-full bg-ink-100/70 p-1">
           {MODES.map((m, i) => (
-            <button key={m.label} onClick={() => setMode(i)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition sm:text-sm ${mode === i ? 'bg-white shadow-sm' : 'text-ink-500'}`}>{m.label}</button>
+            <button key={m.label} onClick={() => setMode(i)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition sm:text-sm ${mode === i ? 'bg-paper shadow-sm' : 'text-ink-500'}`}>{m.label}</button>
           ))}
         </div>
         <ArrivalStrip arrivals={arrivals} target={trip.arrivalTarget} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {travelers.map((p) => (
           <BoardingPass key={p.id} p={p} trip={trip} isMe={me?.id === p.id}
             ida={pick(p, 'ida')} vuelta={pick(p, 'vuelta')}
@@ -161,6 +162,14 @@ function BoardingPass({ p, trip, isMe, ida, vuelta, loading, onChange, act }: { 
   const a = airportByIata(p.origin);
   const d = airportByIata(trip.destinations[0]);
 
+  const markBought = () => {
+    // Guardar qué vuelos compró (los que se muestran), para el check-in y los traslados.
+    if (ida.f && !ida.chosen) act({ type: 'chooseFlight', participantId: p.id, direction: 'ida', flight: ida.f });
+    if (vuelta.f && !vuelta.chosen) act({ type: 'chooseFlight', participantId: p.id, direction: 'vuelta', flight: vuelta.f });
+    act({ type: 'updateParticipant', id: p.id, patch: { status: 'comprado' } });
+    const others = trip.participants.filter((x) => x.id !== p.id && !isLocal(x, trip));
+    celebrate(others.every((x) => x.status === 'comprado') ? 2.5 : 1);
+  };
   const openBuy = () => {
     // Al ir a comprar, lo sugerido pasa a ser lo elegido (así el resumen del grupo queda bien).
     if (ida.f && !ida.chosen) act({ type: 'chooseFlight', participantId: p.id, direction: 'ida', flight: ida.f });
@@ -170,6 +179,11 @@ function BoardingPass({ p, trip, isMe, ida, vuelta, loading, onChange, act }: { 
 
   return (
     <article className={`card relative overflow-hidden ${isMe ? 'ring-2 ring-[var(--t-from)]/40' : ''}`}>
+      {done && (
+        <span className="pointer-events-none absolute right-6 top-14 z-10 animate-stamp rounded-xl border-4 border-emerald-500 px-3 py-1 font-display text-2xl font-extrabold uppercase tracking-wider text-emerald-500 opacity-80" aria-hidden>
+          ¡Listo!
+        </span>
+      )}
       <header className="flex items-center gap-3 px-5 pt-4">
         <Avatar p={p} size={36} />
         <div className="min-w-0 flex-1">
@@ -223,8 +237,8 @@ function BoardingPass({ p, trip, isMe, ida, vuelta, loading, onChange, act }: { 
 
       {/* Talón del pasaje */}
       <div className="relative border-t-2 border-dashed border-ink-100 bg-ink-50/60 px-5 py-4">
-        <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#f3f6fa]" />
-        <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#f3f6fa]" />
+        <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-canvas" />
+        <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-canvas" />
         {done ? (
           <div className="flex items-center gap-2">
             <input id={`code-${p.id}`} className="input flex-1 py-2 font-mono uppercase placeholder:font-sans placeholder:normal-case" placeholder="Código de reserva (opcional)" value={code} maxLength={12}
@@ -238,7 +252,7 @@ function BoardingPass({ p, trip, isMe, ida, vuelta, loading, onChange, act }: { 
               <div className="text-xs text-ink-500">Ida y vuelta</div>
               <div className="text-lg font-extrabold tabular-nums">{total ? money(total) : '—'}</div>
             </div>
-            <button className="btn whitespace-nowrap bg-white px-3 text-ink-700 shadow-sm hover:bg-emerald-50 hover:text-emerald-700" onClick={() => act({ type: 'updateParticipant', id: p.id, patch: { status: 'comprado' } })} title="Marcar que ya compró">
+            <button className="btn whitespace-nowrap bg-paper px-3 text-ink-700 shadow-sm hover:bg-emerald-50 hover:text-emerald-700" onClick={markBought} title="Marcar que ya compró">
               <Check size={16} /> Ya compré
             </button>
             <button className="btn-sun whitespace-nowrap" onClick={openBuy} disabled={!ida.f && !vuelta.f}><ShoppingBag size={16} /> Sacar pasaje</button>
@@ -246,7 +260,7 @@ function BoardingPass({ p, trip, isMe, ida, vuelta, loading, onChange, act }: { 
         )}
       </div>
 
-      <BuyLinks open={buy} onClose={() => setBuy(false)} ida={ida.f} vuelta={vuelta.f} onBought={() => { setBuy(false); act({ type: 'updateParticipant', id: p.id, patch: { status: 'comprado' } }); }} />
+      <BuyLinks open={buy} onClose={() => setBuy(false)} ida={ida.f} vuelta={vuelta.f} onBought={() => { setBuy(false); markBought(); }} />
     </article>
   );
 }

@@ -95,9 +95,9 @@ function Recommendation({ c, isBest, trip, voters, meId, holidays, onVote, onNex
   const holiday = dateRange(c.arrive, c.depart).map((d) => holidays.get(d)).find(Boolean);
   return (
     <section className="card overflow-hidden">
-      <div className="p-5 sm:p-6" style={{ background: 'linear-gradient(160deg, var(--t-soft), #fff 70%)' }}>
+      <div className="p-5 sm:p-6" style={{ background: 'linear-gradient(160deg, var(--t-soft), rgb(var(--c-ink-paper)) 70%)' }}>
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="chip bg-white text-[var(--t-ink)] shadow-sm">{isBest ? '⭐ La más conveniente' : diff > 0 ? `Elegida · +${compactMoney(diff)} vs. la más barata` : 'Elegida'}</span>
+          <span className="chip bg-paper text-[var(--t-ink)] shadow-sm">{isBest ? '⭐ La más conveniente' : diff > 0 ? `Elegida · +${compactMoney(diff)} vs. la más barata` : 'Elegida'}</span>
           {holiday && <span className="chip bg-violet-100 text-violet-800">🎉 {holiday}</span>}
           {real ? <span className="chip bg-emerald-50 text-emerald-700"><BadgeCheck size={12} /> Precios reales</span> : <span className="chip bg-amber-50 text-amber-800">Precios estimados</span>}
         </div>
@@ -138,7 +138,7 @@ function Recommendation({ c, isBest, trip, voters, meId, holidays, onVote, onNex
           <p className="flex-1 text-sm text-amber-900">
             {real ? 'Confirmá también las otras opciones para compararlas bien.' : 'Para elegir rápido estimamos los precios. Confirmá las 3 mejores opciones con precios reales de Google Flights.'}
           </p>
-          <button className="btn bg-white py-2 text-ink-900 shadow-sm" onClick={() => verify.run(topKeys)} disabled={verify.loading}>
+          <button className="btn bg-paper py-2 text-ink-900 shadow-sm" onClick={() => verify.run(topKeys)} disabled={verify.loading}>
             {verify.loading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Confirmar precios
             <span className="text-xs font-normal text-ink-500">({cost} búsq.)</span>
           </button>
@@ -162,7 +162,7 @@ function BigDate({ label, d }: { label: string; d: string }) {
   return (
     <div>
       <div className="eyebrow mb-1">{label}</div>
-      <div className="w-[5.5rem] overflow-hidden rounded-2xl bg-white text-center shadow-card">
+      <div className="w-[5.5rem] overflow-hidden rounded-2xl bg-paper text-center shadow-card">
         <div className="py-0.5 text-[11px] font-bold uppercase text-white" style={{ background: 'var(--t-from)' }}>{monthShort(d)}</div>
         <div className="text-3xl font-extrabold leading-10">{dayNum(d)}</div>
         <div className="pb-1 text-xs font-semibold capitalize text-ink-500">{wd(d)}</div>
@@ -252,7 +252,7 @@ function PriceTable({ trip, calendars, selected, setSelected }: TabProps & { cal
           <table className="border-separate border-spacing-1 text-xs">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-white" />
+                <th className="sticky left-0 z-10 bg-paper" />
                 {days.map((d) => (
                   <th key={d} className={`min-w-[44px] rounded-lg py-1 font-semibold ${inSel(d) ? 'bg-[var(--t-soft)] text-[var(--t-ink)]' : 'text-ink-500'}`}>
                     <div className="capitalize">{wdShort(d)}</div>
@@ -264,7 +264,7 @@ function PriceTable({ trip, calendars, selected, setSelected }: TabProps & { cal
             <tbody>
               {travelers.flatMap((p) => (['ida', 'vuelta'] as const).map((dir) => (
                 <tr key={p.id + dir}>
-                  <td className="sticky left-0 z-10 whitespace-nowrap bg-white pr-2 font-semibold">
+                  <td className="sticky left-0 z-10 whitespace-nowrap bg-paper pr-2 font-semibold">
                     {dir === 'ida' ? <span className="flex items-center gap-1.5"><Avatar p={p} size={18} /> {p.name.split(' ')[0]} ida</span> : <span className="pl-6 text-ink-500">vuelta</span>}
                   </td>
                   {days.map((d) => {

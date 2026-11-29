@@ -4,6 +4,8 @@ import 'leaflet/dist/leaflet.css';
 import { airportByIata } from '../../shared/airports';
 import type { Trip } from '../../shared/types';
 import { STANDALONE } from '../lib/env';
+import { useThemeMode } from '../lib/theme-mode';
+import L from 'leaflet';
 
 /** Arco suave entre dos puntos (bezier cuadrática) para que las rutas se vean como vuelos. */
 function arc(a: [number, number], b: [number, number], bend = 0.18): [number, number][] {
@@ -34,13 +36,15 @@ export function RouteMap({ trip, height = 420 }: { trip: Trip; height?: number }
     return [...m.values()];
   }, [trip.participants]);
 
+  const { dark } = useThemeMode();
   if (!dest) return null;
   return (
     <div style={{ height }} className="overflow-hidden rounded-2xl">
-      <MapContainer center={[-38, -64]} zoom={4} minZoom={3} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: STANDALONE ? '#e6f2fb' : undefined }} attributionControl>
+      <MapContainer center={[-38, -64]} zoom={4} minZoom={3} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }} attributionControl>
         {!STANDALONE && <TileLayer
+          key={dark ? 'dark' : 'light'}
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          url={dark ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'}
         />}
         {origins.map((o) => {
           const a = airportByIata(o.iata);
@@ -61,6 +65,7 @@ export function RouteMap({ trip, height = 420 }: { trip: Trip; height?: number }
             </CircleMarker>
           );
         })}
+        <FlyingPlanes routes={origins.map((o) => airportByIata(o.iata)).filter((a) => a && !trip.destinations.includes(a.iata)).map((a) => arc([a!.lat, a!.lon], [dest.lat, dest.lon]))} />
         <FitBounds points={[[dest.lat, dest.lon], ...origins.map((o) => airportByIata(o.iata)).filter(Boolean).map((a) => [a!.lat, a!.lon] as [number, number])]} />
         <CircleMarker center={[dest.lat, dest.lon]} radius={12} pathOptions={{ color: '#fff', weight: 3, fillColor: '#f5a623', fillOpacity: 1 }}>
           <Tooltip direction="right" offset={[10, 0]} permanent>
@@ -79,5 +84,42 @@ function FitBounds({ points }: { points: [number, number][] }) {
     if (points.length > 1) map.fitBounds(points, { padding: [50, 50], maxZoom: 7 });
     else map.setView(points[0], 6);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/** Avioncitos que recorren cada ruta en loop, girando según la dirección del vuelo. */
+function FlyingPlanes({ routes }: { routes: [number, number][][] }) {
+  const map = useMap();
+  const key = routes.map((r) => r[0].join(',')).join('|');
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !routes.length) return;
+    const markers = routes.map(() => L.marker(routes[0][0], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: '<div class="plane-marker">✈️</div>', iconSize: [20, 20], iconAnchor: [10, 10] }) }).addTo(map));
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      routes.forEach((pts, i) => {
+        const period = 7000 + i * 900;
+        const phase = ((((now - t0) / period + i * 0.37) % 1) + 1) % 1; // siempre entre 0 y 1
+        const t = phase * (pts.length - 1);
+        const k = Math.max(0, Math.min(pts.length - 2, Math.floor(t)));
+        const f = t - k;
+        const a = pts[k];
+        const b = pts[k + 1];
+        const pos: [number, number] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        markers[i].setLatLng(pos);
+        const pa = map.latLngToLayerPoint(a);
+        const pb = map.latLngToLayerPoint(b);
+        const angle = (Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180) / Math.PI + 45; // el emoji ✈️ apunta a 45°
+        const el = markers[i].getElement()?.firstElementChild as HTMLElement | null;
+        if (el) el.style.transform = `rotate(${angle}deg)`;
+      });
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      markers.forEach((m) => m.remove());
+    };
+  }, [key, map]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

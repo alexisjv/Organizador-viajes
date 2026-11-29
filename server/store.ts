@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Trip } from '../shared/types';
-import { applyAction, type TripAction } from '../shared/actions';
+import { applyAction, normalizeTrip, type TripAction } from '../shared/actions';
 
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/$/, '');
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
@@ -47,11 +47,11 @@ async function persist(t: Trip) {
 }
 
 export async function getTrip(id: string): Promise<Trip | undefined> {
-  if (trips[id]) return trips[id];
+  if (trips[id]) return normalizeTrip(trips[id]);
   if (storeKind !== 'upstash') return undefined;
   const raw = await redis<string | null>(['GET', `trip:${id}`]);
   if (!raw) return undefined;
-  trips[id] = JSON.parse(raw);
+  trips[id] = normalizeTrip(JSON.parse(raw));
   return trips[id];
 }
 

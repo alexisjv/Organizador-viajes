@@ -1,4 +1,4 @@
-import type { CalendarResult, ProviderStatus, SearchResult, Trip } from '../../shared/types';
+import type { CalendarResult, ProviderStatus, SearchResult, Trip, WeatherResult } from '../../shared/types';
 import type { TripAction } from '../../shared/actions';
 import { STANDALONE } from './env';
 import { localApi } from './localApi';
@@ -24,6 +24,7 @@ const serverApi = {
       method: 'POST',
       body: JSON.stringify({ token, from, to, date }),
     }),
+  weather: (iata: string, start: string, end: string) => req<WeatherResult>(`/api/weather?iata=${iata}&start=${start}&end=${end}`),
   createTrip: (t: Partial<Trip>) => req<Trip>('/api/trips', { method: 'POST', body: JSON.stringify(t) }),
   getTrip: (id: string) => req<Trip>(`/api/trips/${id}`),
   act: (id: string, a: TripAction) => req<Trip>(`/api/trips/${id}/actions`, { method: 'POST', body: JSON.stringify(a) }),

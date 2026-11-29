@@ -7,6 +7,7 @@ import { airportByIata } from '../shared/airports';
 import { defaultChecklist, type TripAction } from '../shared/actions';
 import type { Trip } from '../shared/types';
 import { holidays } from './holidays';
+import { weather } from './weather';
 import { bookingOptions, calendar, providerStatus, search } from './providers';
 import { createTrip, deleteTrip, dispatch, getTrip, storeKind } from './store';
 
@@ -54,6 +55,14 @@ app.get('/api/calendar', async (req, res) => {
   res.json(await calendar(from, to, start, end, req.query.deep === '1'));
 });
 
+app.get('/api/weather', async (req, res) => {
+  const [iata] = iataList(req.query.iata);
+  const start = String(req.query.start ?? '');
+  const end = String(req.query.end ?? '');
+  if (!iata || !DATE.test(start) || !DATE.test(end) || end < start) return bad(res, 'Parámetros inválidos');
+  res.json(await weather(iata, start, end));
+});
+
 app.post('/api/booking-options', async (req, res) => {
   const { token, from, to, date } = req.body ?? {};
   if (typeof token !== 'string' || !DATE.test(date)) return bad(res, 'Falta booking token');
@@ -90,6 +99,8 @@ app.post('/api/trips', async (req, res) => {
     votes: [],
     expenses: [],
     checklist: defaultChecklist(purpose),
+    activities: [],
+    packing: [],
     createdAt: now,
     updatedAt: now,
   };

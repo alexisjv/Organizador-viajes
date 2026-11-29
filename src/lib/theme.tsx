@@ -73,3 +73,27 @@ export function Landscape({ region, className = '' }: { region: Region; classNam
       );
   }
 }
+
+/** Variables CSS del tema del destino. Con la clase "themed", el modo oscuro deriva sus propios tonos. */
+export function themeVars(t: (typeof THEMES)[Region]) {
+  return { ['--t-from' as string]: t.from, ['--t-to' as string]: t.to, ['--t-soft-l' as string]: t.soft, ['--t-ink-l' as string]: t.ink } as React.CSSProperties;
+}
+
+/** Nubes que cruzan el cielo del encabezado (se frenan si el usuario prefiere menos movimiento). */
+export function Clouds() {
+  const clouds = [
+    { top: '18%', size: 90, dur: 60, delay: -10, op: 0.35 },
+    { top: '42%', size: 60, dur: 45, delay: -30, op: 0.25 },
+    { top: '8%', size: 120, dur: 80, delay: -55, op: 0.2 },
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      {clouds.map((c, i) => (
+        <svg key={i} className="absolute animate-drift" viewBox="0 0 100 40" width={c.size} style={{ top: c.top, left: 0, opacity: c.op, animationDuration: `${c.dur}s`, animationDelay: `${c.delay}s` }}>
+          <path d="M20 35 Q5 35 8 25 Q10 15 22 18 Q25 5 40 8 Q52 0 62 12 Q78 8 80 22 Q95 22 92 32 Q90 36 80 35 Z" fill="#fff" />
+        </svg>
+      ))}
+      <span className="absolute animate-drift text-2xl" style={{ top: '30%', animationDuration: '28s', animationDelay: '-8s' }}>✈️</span>
+    </div>
+  );
+}

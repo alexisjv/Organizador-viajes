@@ -9,7 +9,8 @@ import { recentTrips, rememberTrip } from '../lib/useTrip';
 import { STANDALONE } from '../lib/env';
 import { ensureExampleTrip } from '../lib/localApi';
 import { todayIso } from '../lib/format';
-import { Landscape, regionOf, THEMES } from '../lib/theme';
+import { Clouds, Landscape, regionOf, THEMES, themeVars } from '../lib/theme';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { ProvinceSelect } from '../components/ui';
 
 const QUICK: { label: string; province: string; iata: string; emoji: string }[] = [
@@ -88,18 +89,22 @@ export function Home() {
   const provAirports = form.province ? airportsOfProvince(form.province) : [];
 
   return (
-    <div className="min-h-screen pb-16" style={{ ['--t-from' as string]: destTheme.from, ['--t-soft' as string]: destTheme.soft, ['--t-ink' as string]: destTheme.ink }}>
+    <div className="themed min-h-screen pb-16" style={themeVars(destTheme)}>
       <section className="relative overflow-hidden text-white transition-[background] duration-500" style={{ background: `linear-gradient(135deg, ${destTheme.from}, ${destTheme.to})` }}>
+        <Clouds />
         <Landscape region={form.province ? regionOf(form.province) : 'centro'} className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full" />
         <div className="relative mx-auto max-w-3xl px-4 pb-28 pt-6 text-center sm:px-6">
-          <div className="mb-10 text-left font-display text-lg font-extrabold">🧭 Rumbo Común</div>
-          <h1 className="text-4xl font-extrabold leading-[1.05] [text-wrap:balance] sm:text-6xl">Viven lejos. Viajan juntos.</h1>
+          <div className="mb-10 flex items-center justify-between">
+            <span className="font-display text-lg font-extrabold">🧭 Rumbo Común</span>
+            <ThemeToggle />
+          </div>
+          <h1 className="animate-rise text-4xl font-extrabold leading-[1.05] [text-wrap:balance] sm:text-6xl">Viven lejos. <span className="relative inline-block text-[#fcd772]">Viajan juntos.<svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden><path d="M2 9 Q50 1 100 7 T198 4" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray="4 6" /></svg></span></h1>
           <p className="mx-auto mt-4 max-w-md text-lg text-white/90">Cada uno sale desde su provincia. Nosotros encontramos las fechas y los vuelos que les sirven a todos.</p>
         </div>
       </section>
 
       <main className="relative z-10 mx-auto -mt-20 max-w-3xl px-4 sm:px-6">
-        <form onSubmit={submit} className="card space-y-7 p-5 sm:p-7">
+        <form onSubmit={submit} className="card animate-rise space-y-7 p-5 sm:p-7">
           <section>
             <h2 className="mb-3 text-lg font-bold">¿A dónde van?</h2>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -109,9 +114,10 @@ export function Home() {
                 return (
                   <button type="button" key={q.iata}
                     onClick={() => { setOther(false); setForm((f) => ({ ...f, province: q.province, destinations: [q.iata] })); }}
-                    className={`relative flex aspect-[4/3] flex-col items-start justify-end overflow-hidden rounded-2xl p-2.5 text-left text-white transition ${on ? 'ring-4 ring-offset-2' : 'opacity-90 hover:opacity-100'}`}
+                    className={`group relative flex aspect-[4/3] flex-col items-start justify-end overflow-hidden rounded-2xl p-2.5 text-left text-white transition duration-300 hover:-translate-y-1 hover:shadow-lift active:scale-95 ${on ? 'scale-[1.03] shadow-lift ring-4 ring-offset-2 ring-offset-paper' : 'opacity-90 hover:opacity-100'}`}
                     style={{ background: `linear-gradient(150deg, ${th.from}, ${th.to})`, ['--tw-ring-color' as string]: th.from }}>
-                    <span className="absolute right-2 top-1.5 text-2xl">{q.emoji}</span>
+                    <span className={`absolute right-2 top-1.5 text-2xl transition-transform duration-300 group-hover:scale-125 ${on ? 'animate-wiggle' : ''}`}>{q.emoji}</span>
+                    {on && <span className="absolute left-2 top-2 grid h-5 w-5 animate-pop place-items-center rounded-full bg-white text-[11px] font-black" style={{ color: th.from }}>✓</span>}
                     <span className="text-sm font-bold leading-tight">{q.label}</span>
                   </button>
                 );
@@ -157,9 +163,9 @@ export function Home() {
           <section className="flex items-center justify-between gap-4">
             <h2 className="text-lg font-bold">¿Cuántas noches?</h2>
             <div className="flex items-center gap-1 rounded-full bg-ink-100/70 p-1">
-              <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-white shadow-sm disabled:opacity-40" onClick={() => set('nights', Math.max(1, form.nights - 1))} disabled={form.nights <= 1} aria-label="Una noche menos"><Minus size={16} /></button>
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-paper shadow-sm disabled:opacity-40" onClick={() => set('nights', Math.max(1, form.nights - 1))} disabled={form.nights <= 1} aria-label="Una noche menos"><Minus size={16} /></button>
               <span className="w-12 text-center text-xl font-extrabold tabular-nums">{form.nights}</span>
-              <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-white shadow-sm" onClick={() => set('nights', Math.min(30, form.nights + 1))} aria-label="Una noche más"><Plus size={16} /></button>
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-paper shadow-sm" onClick={() => set('nights', Math.min(30, form.nights + 1))} aria-label="Una noche más"><Plus size={16} /></button>
             </div>
           </section>
 
@@ -171,7 +177,7 @@ export function Home() {
               <div className="mt-4 space-y-4">
                 <div className="flex rounded-full bg-ink-100/70 p-1">
                   {(['ocio', 'trabajo'] as const).map((p) => (
-                    <button type="button" key={p} onClick={() => set('purpose', p)} className={`flex-1 rounded-full py-2 text-sm font-bold transition ${form.purpose === p ? 'bg-white shadow-sm' : 'text-ink-500'}`}>
+                    <button type="button" key={p} onClick={() => set('purpose', p)} className={`flex-1 rounded-full py-2 text-sm font-bold transition ${form.purpose === p ? 'bg-paper shadow-sm' : 'text-ink-500'}`}>
                       {p === 'ocio' ? '🌴 Ocio' : '💼 Trabajo'}
                     </button>
                   ))}
@@ -237,7 +243,7 @@ export function Home() {
             ['2', 'Elijan la fecha', 'Te mostramos los días que le salen más baratos a todos.'],
             ['3', 'Saquen los pasajes', 'Vuelo sugerido para cada uno y el link para comprarlo.'],
           ].map(([n, t, d]) => (
-            <div key={n} className="flex gap-3 rounded-3xl bg-white/60 p-4">
+            <div key={n} className="flex gap-3 rounded-3xl bg-paper/60 p-4 animate-rise">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--t-soft)] font-extrabold text-[var(--t-ink)]">{n}</span>
               <span>
                 <b className="block">{t}</b>

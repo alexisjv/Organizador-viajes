@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Trip } from '../../shared/types';
-import { applyAction, type TripAction } from '../../shared/actions';
+import { applyAction, normalizeTrip, type TripAction } from '../../shared/actions';
 import { api } from './api';
 import { STANDALONE } from './env';
 import { subscribeLocal } from './localApi';
@@ -13,7 +13,7 @@ export function useTrip(id: string) {
 
   useEffect(() => {
     let alive = true;
-    api.getTrip(id).then((t) => alive && setTrip(t)).catch((e) => alive && setError(e.message));
+    api.getTrip(id).then((t) => alive && setTrip(normalizeTrip(t))).catch((e) => alive && setError(e.message));
     if (STANDALONE) {
       setLive(true);
       const off = subscribeLocal(id, (t) => setTrip(t));
@@ -26,7 +26,7 @@ export function useTrip(id: string) {
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
     es.onmessage = (ev) => {
-      const t = JSON.parse(ev.data) as Trip;
+      const t = normalizeTrip(JSON.parse(ev.data) as Trip);
       setTrip((prev) => (!prev || prev.updatedAt <= t.updatedAt ? t : prev));
     };
     return () => {
