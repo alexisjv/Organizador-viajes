@@ -19,6 +19,6 @@ export const weekdayShort = (iso: string) => d(iso).toLocaleDateString('es-AR', 
 export const dayNum = (iso: string) => d(iso).getDate();
 export const monthShort = (iso: string) => d(iso).toLocaleDateString('es-AR', { month: 'short' });
 export const time = (iso: string) => iso.slice(11, 16);
-export const duration = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} m`;
+export const duration = (min: number) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
 export const minutesOfDay = (iso: string) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16);
 export const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);

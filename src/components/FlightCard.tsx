@@ -44,7 +44,7 @@ export function FlightCard({
   const nextDay = f.arrival.slice(0, 10) > f.departure.slice(0, 10);
   const late = arrivalTarget && !nextDay && time(f.arrival) > arrivalTarget;
   return (
-    <div className={`group relative rounded-xl border bg-white p-3.5 transition ${selected ? 'border-celeste-500 ring-4 ring-celeste-100' : 'border-ink-100 hover:border-celeste-200 hover:shadow-card'}`}>
+    <div className={`group relative rounded-xl border bg-white p-3.5 transition ${selected ? 'border-[var(--t-from)] ring-4 ring-[var(--t-soft)]' : 'border-ink-100 hover:border-celeste-200 hover:shadow-card'}`}>
       {highlight && <span className="chip absolute -top-2.5 left-3 bg-sol-400 text-ink-900 shadow-sm">{highlight}</span>}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">

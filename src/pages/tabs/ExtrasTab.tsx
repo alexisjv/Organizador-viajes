@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, Plus, Settings, Trash2, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Plus, Settings, Trash2, Wallet } from 'lucide-react';
+import { STANDALONE } from '../../lib/env';
+import { buildIcs, download } from '../../lib/exporters';
 import { nanoid } from 'nanoid';
 import { airportsOfProvince } from '../../../shared/airports';
 import { settle } from '../../../shared/matching';
@@ -9,13 +11,33 @@ import type { TabProps } from '../TripPage';
 
 export function ExtrasTab({ trip, act, me }: TabProps) {
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <Expenses trip={trip} act={act} me={me} />
-      <div className="space-y-5">
-        <Checklist trip={trip} act={act} />
-        <TripSettings trip={trip} act={act} />
+    <div className="space-y-5">
+      <h2 className="text-2xl font-extrabold">Más cosas del viaje</h2>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
+          <Expenses trip={trip} act={act} me={me} />
+          {!STANDALONE && <CalendarExport trip={trip} me={me} />}
+        </div>
+        <div className="space-y-5">
+          <Checklist trip={trip} act={act} />
+          <TripSettings trip={trip} act={act} />
+        </div>
       </div>
     </div>
+  );
+}
+
+function CalendarExport({ trip, me }: Pick<TabProps, 'trip' | 'me'>) {
+  const has = trip.participants.some((p) => p.chosen?.ida || p.chosen?.vuelta);
+  return (
+    <section className="card p-5">
+      <h3 className="flex items-center gap-2 text-lg font-bold"><CalendarPlus size={18} className="text-[var(--t-from)]" /> Agendar los vuelos</h3>
+      <p className="mb-3 text-sm text-ink-500">{has ? 'Bajá un archivo para Google Calendar, Outlook o el iPhone.' : 'Cuando elijan vuelos, los podés agregar al calendario.'}</p>
+      <div className="flex flex-wrap gap-2">
+        {me && (me.chosen?.ida || me.chosen?.vuelta) && <button className="btn-outline" onClick={() => download(`vuelos-${me.name}.ics`, buildIcs(trip, [me]))}>Mis vuelos</button>}
+        <button className="btn-outline" disabled={!has} onClick={() => download(`${trip.name}.ics`, buildIcs(trip, trip.participants))}>Los de todo el grupo</button>
+      </div>
+    </section>
   );
 }
 
@@ -29,7 +51,7 @@ function Expenses({ trip, act, me }: Pick<TabProps, 'trip' | 'act' | 'me'>) {
 
   return (
     <section className="card p-5">
-      <h2 className="flex items-center gap-2 text-lg font-bold"><Wallet size={18} className="text-celeste-600" /> Gastos compartidos</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold"><Wallet size={18} className="text-[var(--t-from)]" /> Gastos compartidos</h2>
       <p className="mb-4 text-sm text-ink-500">Alojamiento, auto, comidas… anotá quién pagó y te decimos quién le debe a quién.</p>
       {trip.participants.length === 0 ? (
         <p className="text-sm text-ink-500">Sumá gente al viaje primero.</p>
@@ -101,12 +123,12 @@ function Checklist({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
     <section className="card p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-bold">Checklist del viaje</h2>
-        <span className="chip bg-celeste-50 text-celeste-700">{done}/{trip.checklist.length}</span>
+        <span className="chip bg-[var(--t-soft)] text-[var(--t-ink)]">{done}/{trip.checklist.length}</span>
       </div>
       <ul className="space-y-1">
         {trip.checklist.map((c) => (
           <li key={c.id} className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-ink-50">
-            <input type="checkbox" className="h-4 w-4 accent-celeste-600" checked={c.done} onChange={() => act({ type: 'toggleChecklist', id: c.id })} />
+            <input type="checkbox" className="h-4 w-4 accent-[var(--t-from)]" checked={c.done} onChange={() => act({ type: 'toggleChecklist', id: c.id })} />
             <span className={`flex-1 text-sm ${c.done ? 'text-ink-300 line-through' : ''}`}>{c.text}</span>
             <button className="opacity-0 transition group-hover:opacity-100" onClick={() => act({ type: 'removeChecklist', id: c.id })} aria-label="Borrar"><Trash2 size={14} className="text-ink-300" /></button>
           </li>
@@ -125,7 +147,7 @@ function TripSettings({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
   const airports = airportsOfProvince(f.destinationProvince);
   return (
     <section className="card p-5" id="ajustes">
-      <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><Settings size={18} className="text-celeste-600" /> Ajustes del viaje</h2>
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><Settings size={18} className="text-[var(--t-from)]" /> Ajustes del viaje</h2>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -139,7 +161,7 @@ function TripSettings({ trip, act }: Pick<TabProps, 'trip' | 'act'>) {
         <div className="flex flex-wrap gap-1.5">
           {airports.map((a) => {
             const on = f.destinations.includes(a.iata);
-            return <button type="button" key={a.iata} onClick={() => setF({ ...f, destinations: on ? f.destinations.filter((x) => x !== a.iata) : [...f.destinations, a.iata] })} className={`chip border py-1 ${on ? 'border-celeste-500 bg-celeste-50 text-celeste-700' : 'border-ink-100 text-ink-500'}`}>{a.city} ({a.iata})</button>;
+            return <button type="button" key={a.iata} onClick={() => setF({ ...f, destinations: on ? f.destinations.filter((x) => x !== a.iata) : [...f.destinations, a.iata] })} className={`chip border py-1 ${on ? 'border-celeste-500 bg-[var(--t-soft)] text-[var(--t-ink)]' : 'border-ink-100 text-ink-500'}`}>{a.city} ({a.iata})</button>;
           })}
         </div>
         <div className="grid grid-cols-2 gap-2">

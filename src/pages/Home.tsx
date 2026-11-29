@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Briefcase, CalendarRange, Loader2, MapPin, Palmtree, Plane, Share2, Sparkles, Ticket, Users } from 'lucide-react';
+import { ArrowRight, ChevronDown, Loader2, Minus, Plus } from 'lucide-react';
 import { airportsOfProvince, airportByIata } from '../../shared/airports';
 import { addDays } from '../../shared/matching';
 import type { Trip } from '../../shared/types';
@@ -9,6 +9,7 @@ import { recentTrips, rememberTrip } from '../lib/useTrip';
 import { STANDALONE } from '../lib/env';
 import { ensureExampleTrip } from '../lib/localApi';
 import { todayIso } from '../lib/format';
+import { Landscape, regionOf, THEMES } from '../lib/theme';
 import { ProvinceSelect } from '../components/ui';
 
 const QUICK: { label: string; province: string; iata: string; emoji: string }[] = [
@@ -35,10 +36,11 @@ export function Home() {
       })
       .catch(() => {});
   }, []);
+
   const start = addDays(todayIso(), 21);
   const [form, setForm] = useState({
     name: '',
-    emoji: '✈️',
+    emoji: '',
     purpose: 'ocio' as Trip['purpose'],
     province: '',
     destinations: [] as string[],
@@ -48,26 +50,24 @@ export function Home() {
     flexibleNights: 1,
     arrivalTarget: '',
   });
+  const [other, setOther] = useState(false);
+  const [more, setMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const pickProvince = (p: string) => {
-    const airports = airportsOfProvince(p).map((a) => a.iata);
-    setForm((f) => ({ ...f, province: p, destinations: airports.slice(0, 1) }));
-  };
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
-    if (!form.destinations.length) return setErr('Elegí el destino');
-    if (form.windowEnd <= form.windowStart) return setErr('La fecha final tiene que ser posterior a la inicial');
+    if (!form.destinations.length) return setErr('Elegí a dónde van');
+    if (form.windowEnd <= form.windowStart) return setErr('La fecha "hasta" tiene que ser después de "desde"');
     setSaving(true);
     try {
       const dest = airportByIata(form.destinations[0])!;
+      const quick = QUICK.find((q) => q.iata === dest.iata);
       const t = await api.createTrip({
         name: form.name.trim() || `${form.purpose === 'trabajo' ? 'Viaje de trabajo' : 'Escapada'} a ${dest.city}`,
-        emoji: form.emoji,
+        emoji: form.emoji || quick?.emoji || (form.purpose === 'trabajo' ? '💼' : '✈️'),
         purpose: form.purpose,
         destinationProvince: form.province,
         destinations: form.destinations,
@@ -84,159 +84,165 @@ export function Home() {
     }
   };
 
+  const destTheme = form.province ? THEMES[regionOf(form.province)] : THEMES.centro;
   const provAirports = form.province ? airportsOfProvince(form.province) : [];
 
   return (
-    <div>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-celeste-700 via-celeste-600 to-celeste-400 text-white">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-sol-400/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-24 pt-10 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pb-32 lg:pt-16">
-          <div>
-            <div className="mb-8 flex items-center gap-2 text-lg font-display font-extrabold">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 backdrop-blur">🧭</span> Rumbo Común
-            </div>
-            <h1 className="text-4xl font-extrabold leading-[1.05] sm:text-5xl lg:text-6xl">
-              Viven lejos.
-              <br />
-              <span className="text-sol-300">Viajan juntos.</span>
-            </h1>
-            <p className="mt-5 max-w-lg text-lg text-celeste-50/90">
-              Organizá un viaje con compañeros o amigos de distintas provincias. Comparamos los vuelos de cada uno, encontramos las fechas en que a todos les conviene y te dejamos el pasaje a un clic.
-            </p>
-            <div className="mt-8 grid max-w-lg grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-              {[
-                [Users, 'Sumá al grupo'],
-                [CalendarRange, 'Coincidí fechas'],
-                [Plane, 'Compará vuelos'],
-                [Ticket, 'Sacá el pasaje'],
-              ].map(([Icon, t], i) => {
-                const I = Icon as typeof Users;
-                return (
-                  <div key={i} className="rounded-xl bg-white/10 p-3 backdrop-blur">
-                    <I size={18} className="mb-1.5 text-sol-300" />
-                    <span className="font-semibold">{t as string}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <Plane className="mt-10 hidden animate-fly text-white/40 lg:block" size={56} />
-          </div>
-
-          {/* FORM */}
-          <form onSubmit={submit} className="card animate-pop self-start p-5 text-ink-900 shadow-lift sm:p-6">
-            <h2 className="mb-1 text-xl font-bold">Armá el viaje</h2>
-            <p className="mb-5 text-sm text-ink-500">Después compartís el link y cada uno se suma desde su provincia.</p>
-
-            <div className="mb-4 grid grid-cols-2 gap-2">
-              {(['ocio', 'trabajo'] as const).map((p) => (
-                <button type="button" key={p} onClick={() => set('purpose', p)} className={`flex items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-sm font-semibold transition ${form.purpose === p ? 'border-celeste-500 bg-celeste-50 text-celeste-700' : 'border-ink-100 text-ink-500 hover:border-ink-300'}`}>
-                  {p === 'ocio' ? <Palmtree size={16} /> : <Briefcase size={16} />} {p === 'ocio' ? 'Ocio' : 'Trabajo'}
-                </button>
-              ))}
-            </div>
-
-            <label className="label">Destino</label>
-            <div className="scrollbar-thin -mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
-              {QUICK.map((q) => (
-                <button type="button" key={q.iata} onClick={() => { setForm((f) => ({ ...f, province: q.province, destinations: [q.iata], emoji: f.emoji === '✈️' ? q.emoji : f.emoji })); }} className={`chip shrink-0 border py-1 text-sm transition ${form.destinations[0] === q.iata ? 'border-celeste-500 bg-celeste-500 text-white' : 'border-ink-100 bg-white text-ink-700 hover:border-celeste-300'}`}>
-                  {q.emoji} {q.label}
-                </button>
-              ))}
-            </div>
-            <ProvinceSelect value={form.province} onChange={pickProvince} />
-            {provAirports.length > 1 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {provAirports.map((a) => {
-                  const on = form.destinations.includes(a.iata);
-                  return (
-                    <button type="button" key={a.iata} onClick={() => set('destinations', on ? form.destinations.filter((x) => x !== a.iata) : [...form.destinations, a.iata])} className={`chip border py-1 ${on ? 'border-celeste-500 bg-celeste-50 text-celeste-700' : 'border-ink-100 text-ink-500'}`}>
-                      <MapPin size={12} /> {a.city} ({a.iata})
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div>
-                <label className="label">Desde</label>
-                <input type="date" className="input" min={todayIso()} value={form.windowStart} onChange={(e) => set('windowStart', e.target.value)} />
-              </div>
-              <div>
-                <label className="label">Hasta</label>
-                <input type="date" className="input" min={form.windowStart} value={form.windowEnd} onChange={(e) => set('windowEnd', e.target.value)} />
-              </div>
-            </div>
-            <p className="mt-1 text-xs text-ink-500">Ventana en la que podría ser el viaje. Buscamos las mejores fechas adentro.</p>
-
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div>
-                <label className="label">Noches</label>
-                <div className="flex items-center gap-2">
-                  <input type="number" min={1} max={30} className="input" value={form.nights} onChange={(e) => set('nights', +e.target.value)} />
-                  <select className="input w-auto" value={form.flexibleNights} onChange={(e) => set('flexibleNights', +e.target.value)} title="Flexibilidad">
-                    <option value={0}>exacto</option>
-                    <option value={1}>± 1</option>
-                    <option value={2}>± 2</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="label">{form.purpose === 'trabajo' ? 'Llegar antes de' : 'Llegar antes de (opc.)'}</label>
-                <input type="time" className="input" value={form.arrivalTarget} onChange={(e) => set('arrivalTarget', e.target.value)} />
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <label className="label">Nombre del viaje</label>
-              <div className="flex gap-2">
-                <select className="input w-16 px-2 text-center text-lg" value={form.emoji} onChange={(e) => set('emoji', e.target.value)} aria-label="Emoji">
-                  {EMOJIS.map((e) => <option key={e}>{e}</option>)}
-                </select>
-                <input className="input" placeholder={form.purpose === 'trabajo' ? 'Ej: Kickoff anual equipo Ventas' : 'Ej: Finde largo con los chicos'} value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} />
-              </div>
-            </div>
-
-            {err && <p className="mt-3 text-sm font-medium text-rose-600">{err}</p>}
-            <button className="btn-primary mt-5 w-full py-3 text-base" disabled={saving}>
-              {saving ? <Loader2 className="animate-spin" size={18} /> : <Sparkles size={18} />} Crear viaje y invitar
-            </button>
-          </form>
+    <div className="min-h-screen pb-16" style={{ ['--t-from' as string]: destTheme.from, ['--t-soft' as string]: destTheme.soft, ['--t-ink' as string]: destTheme.ink }}>
+      <section className="relative overflow-hidden text-white transition-[background] duration-500" style={{ background: `linear-gradient(135deg, ${destTheme.from}, ${destTheme.to})` }}>
+        <Landscape region={form.province ? regionOf(form.province) : 'centro'} className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full" />
+        <div className="relative mx-auto max-w-3xl px-4 pb-28 pt-6 text-center sm:px-6">
+          <div className="mb-10 text-left font-display text-lg font-extrabold">🧭 Rumbo Común</div>
+          <h1 className="text-4xl font-extrabold leading-[1.05] [text-wrap:balance] sm:text-6xl">Viven lejos. Viajan juntos.</h1>
+          <p className="mx-auto mt-4 max-w-md text-lg text-white/90">Cada uno sale desde su provincia. Nosotros encontramos las fechas y los vuelos que les sirven a todos.</p>
         </div>
       </section>
 
-      <main className="relative z-10 mx-auto -mt-12 max-w-6xl px-4 pb-16 sm:px-6">
+      <main className="relative z-10 mx-auto -mt-20 max-w-3xl px-4 sm:px-6">
+        <form onSubmit={submit} className="card space-y-7 p-5 sm:p-7">
+          <section>
+            <h2 className="mb-3 text-lg font-bold">¿A dónde van?</h2>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              {QUICK.map((q) => {
+                const th = THEMES[regionOf(q.province)];
+                const on = form.destinations[0] === q.iata && !other;
+                return (
+                  <button type="button" key={q.iata}
+                    onClick={() => { setOther(false); setForm((f) => ({ ...f, province: q.province, destinations: [q.iata] })); }}
+                    className={`relative flex aspect-[4/3] flex-col items-start justify-end overflow-hidden rounded-2xl p-2.5 text-left text-white transition ${on ? 'ring-4 ring-offset-2' : 'opacity-90 hover:opacity-100'}`}
+                    style={{ background: `linear-gradient(150deg, ${th.from}, ${th.to})`, ['--tw-ring-color' as string]: th.from }}>
+                    <span className="absolute right-2 top-1.5 text-2xl">{q.emoji}</span>
+                    <span className="text-sm font-bold leading-tight">{q.label}</span>
+                  </button>
+                );
+              })}
+              <button type="button" onClick={() => setOther(true)} className={`flex aspect-[4/3] items-end rounded-2xl bg-ink-100/80 p-2.5 text-left text-sm font-bold text-ink-700 transition hover:bg-ink-100 ${other ? 'ring-4 ring-ink-300 ring-offset-2' : ''}`}>
+                Otro destino…
+              </button>
+            </div>
+            {other && (
+              <div className="mt-3 space-y-2">
+                <ProvinceSelect value={form.province} onChange={(p) => setForm((f) => ({ ...f, province: p, destinations: airportsOfProvince(p).slice(0, 1).map((a) => a.iata) }))} />
+                {provAirports.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {provAirports.map((a) => {
+                      const on = form.destinations.includes(a.iata);
+                      return (
+                        <button type="button" key={a.iata} onClick={() => set('destinations', on ? form.destinations.filter((x) => x !== a.iata) : [...form.destinations, a.iata])} className={`chip py-1.5 ${on ? 'bg-[var(--t-soft)] text-[var(--t-ink)]' : 'bg-ink-100/70 text-ink-500'}`}>
+                          {a.city} ({a.iata})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-1 text-lg font-bold">¿Entre qué fechas podría ser?</h2>
+            <p className="mb-3 text-sm text-ink-500">Dejá un rango amplio: adentro buscamos los mejores días.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label" htmlFor="h-from">Desde</label>
+                <input id="h-from" type="date" className="input" min={todayIso()} value={form.windowStart} onChange={(e) => set('windowStart', e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="h-to">Hasta</label>
+                <input id="h-to" type="date" className="input" min={form.windowStart} value={form.windowEnd} onChange={(e) => set('windowEnd', e.target.value)} />
+              </div>
+            </div>
+          </section>
+
+          <section className="flex items-center justify-between gap-4">
+            <h2 className="text-lg font-bold">¿Cuántas noches?</h2>
+            <div className="flex items-center gap-1 rounded-full bg-ink-100/70 p-1">
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-white shadow-sm disabled:opacity-40" onClick={() => set('nights', Math.max(1, form.nights - 1))} disabled={form.nights <= 1} aria-label="Una noche menos"><Minus size={16} /></button>
+              <span className="w-12 text-center text-xl font-extrabold tabular-nums">{form.nights}</span>
+              <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-white shadow-sm" onClick={() => set('nights', Math.min(30, form.nights + 1))} aria-label="Una noche más"><Plus size={16} /></button>
+            </div>
+          </section>
+
+          <section>
+            <button type="button" className="flex items-center gap-1 text-sm font-semibold text-ink-500 hover:text-ink-900" onClick={() => setMore((m) => !m)}>
+              Más opciones <ChevronDown size={16} className={`transition ${more ? 'rotate-180' : ''}`} />
+            </button>
+            {more && (
+              <div className="mt-4 space-y-4">
+                <div className="flex rounded-full bg-ink-100/70 p-1">
+                  {(['ocio', 'trabajo'] as const).map((p) => (
+                    <button type="button" key={p} onClick={() => set('purpose', p)} className={`flex-1 rounded-full py-2 text-sm font-bold transition ${form.purpose === p ? 'bg-white shadow-sm' : 'text-ink-500'}`}>
+                      {p === 'ocio' ? '🌴 Ocio' : '💼 Trabajo'}
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <label className="label" htmlFor="h-name">Nombre del viaje</label>
+                  <div className="flex gap-2">
+                    <select className="input w-16 px-2 text-center text-lg" value={form.emoji} onChange={(e) => set('emoji', e.target.value)} aria-label="Emoji">
+                      <option value="">🙂</option>
+                      {EMOJIS.map((e) => <option key={e}>{e}</option>)}
+                    </select>
+                    <input id="h-name" className="input" placeholder={form.purpose === 'trabajo' ? 'Ej: Kickoff anual de Ventas' : 'Ej: Finde largo con los chicos'} value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="label" htmlFor="h-flex">Flexibilidad</label>
+                    <select id="h-flex" className="input" value={form.flexibleNights} onChange={(e) => set('flexibleNights', +e.target.value)}>
+                      <option value={0}>Noches exactas</option>
+                      <option value={1}>± 1 noche</option>
+                      <option value={2}>± 2 noches</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="h-arr">Llegar antes de</label>
+                    <input id="h-arr" type="time" className="input" value={form.arrivalTarget} onChange={(e) => set('arrivalTarget', e.target.value)} />
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {err && <p className="text-sm font-semibold text-rose-600">{err}</p>}
+          <button className="btn-primary w-full py-4 text-base" disabled={saving}>
+            {saving ? <Loader2 className="animate-spin" size={18} /> : null} Crear el viaje <ArrowRight size={18} />
+          </button>
+        </form>
+
         {recent.length > 0 && (
-          <section className="mb-10">
-            <h2 className="mb-3 text-lg font-bold">Tus viajes</h2>
-            {STANDALONE && <p className="-mt-2 mb-3 text-sm text-ink-500">Abrí el viaje de ejemplo para ver cómo funciona, o creá el tuyo arriba.</p>}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {recent.map((r) => (
-                <button key={r.id} onClick={() => navigate(`/t/${r.id}`)} className="card group flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-lift">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-celeste-50 text-2xl">{r.emoji}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{r.name}</span>
-                    <span className="text-xs text-ink-500">{r.destination}</span>
-                  </span>
-                  <ArrowRight size={16} className="text-ink-300 transition group-hover:translate-x-1 group-hover:text-celeste-600" />
-                </button>
-              ))}
+          <section className="mt-10">
+            <h2 className="eyebrow mb-3 px-1">Tus viajes</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {recent.map((r) => {
+                const th = THEMES[regionOf(r.destination)];
+                return (
+                  <button key={r.id} onClick={() => navigate(`/t/${r.id}`)} className="card group flex items-center gap-3 p-3 text-left transition hover:-translate-y-0.5 hover:shadow-lift">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `linear-gradient(150deg, ${th.from}, ${th.to})` }}>{r.emoji}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold">{r.name}</span>
+                      <span className="text-sm text-ink-500">{r.destination}</span>
+                    </span>
+                    <ArrowRight size={16} className="text-ink-300 transition group-hover:translate-x-1" />
+                  </button>
+                );
+              })}
             </div>
           </section>
         )}
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="mt-10 grid gap-3 sm:grid-cols-3">
           {[
-            { icon: Share2, title: 'Un link para todos', text: 'Cada persona se suma desde su celu, elige su ciudad de origen y marca los días que no puede. Todo se actualiza en vivo.' },
-            { icon: CalendarRange, title: 'Fechas que convienen a todos', text: 'Cruzamos los precios de cada ruta día por día y te sugerimos las combinaciones más baratas para el grupo, con feriados marcados.' },
-            { icon: Ticket, title: 'Del precio al pasaje', text: 'Links directos a Aerolíneas Argentinas, Flybondi, JetSMART y metabuscadores, con la búsqueda ya cargada. Seguimiento de quién ya compró.' },
-          ].map((f) => (
-            <div key={f.title} className="card p-5">
-              <f.icon className="mb-3 text-celeste-600" />
-              <h3 className="font-bold">{f.title}</h3>
-              <p className="mt-1 text-sm text-ink-500">{f.text}</p>
+            ['1', 'Invitá al grupo', 'Cada uno abre el link y pone desde dónde sale.'],
+            ['2', 'Elijan la fecha', 'Te mostramos los días que le salen más baratos a todos.'],
+            ['3', 'Saquen los pasajes', 'Vuelo sugerido para cada uno y el link para comprarlo.'],
+          ].map(([n, t, d]) => (
+            <div key={n} className="flex gap-3 rounded-3xl bg-white/60 p-4">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--t-soft)] font-extrabold text-[var(--t-ink)]">{n}</span>
+              <span>
+                <b className="block">{t}</b>
+                <span className="text-sm text-ink-500">{d}</span>
+              </span>
             </div>
           ))}
         </section>
