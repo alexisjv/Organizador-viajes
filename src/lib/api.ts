@@ -26,6 +26,7 @@ const serverApi = {
     }),
   weather: (iata: string, start: string, end: string) => req<WeatherResult>(`/api/weather?iata=${iata}&start=${start}&end=${end}`),
   createTrip: (t: Partial<Trip>) => req<Trip>('/api/trips', { method: 'POST', body: JSON.stringify(t) }),
+  restoreTrip: (t: Trip) => req<Trip>(`/api/trips/${t.id}/restore`, { method: 'POST', body: JSON.stringify(t) }),
   getTrip: (id: string) => req<Trip>(`/api/trips/${id}`),
   act: (id: string, a: TripAction) => req<Trip>(`/api/trips/${id}/actions`, { method: 'POST', body: JSON.stringify(a) }),
 };

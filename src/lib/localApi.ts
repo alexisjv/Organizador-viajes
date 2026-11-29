@@ -78,6 +78,11 @@ export const localApi = {
     save();
     return trip;
   },
+  restoreTrip: async (t: Trip) => {
+    load()[t.id] = load()[t.id] ?? t;
+    save();
+    return load()[t.id];
+  },
   getTrip: async (id: string) => {
     const t = load()[id];
     if (!t) throw new Error('Viaje no encontrado');

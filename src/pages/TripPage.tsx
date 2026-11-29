@@ -43,7 +43,7 @@ export type TabId = (typeof STEPS)[number]['id'] | 'inicio' | 'mas';
 const ALL: TabId[] = ['inicio', 'grupo', 'fechas', 'pasajes', 'viaje', 'mas'];
 
 export function TripPage({ id }: { id: string }) {
-  const { trip, error, act } = useTrip(id);
+  const { trip, error, act, restored } = useTrip(id);
   const [meId, setMeId] = useState<string | null>(() => getMe(id));
   const [tab, setTab] = useState<TabId>(() => {
     const h = location.hash.slice(1) as TabId;
@@ -137,7 +137,7 @@ export function TripPage({ id }: { id: string }) {
       <div className="mx-auto max-w-md px-4 py-24 text-center">
         <div className="mb-3 text-5xl">🧭</div>
         <h1 className="text-2xl font-bold">No encontramos ese viaje</h1>
-        <p className="mt-2 text-ink-500">Revisá el link o creá uno nuevo.</p>
+        <p className="mt-2 text-ink-500">Puede que el link esté mal, o que el servidor lo haya perdido al reiniciarse. Si alguien del grupo lo abrió antes en su celular, cuando lo vuelva a abrir se recupera solo.</p>
         <button className="btn-primary mt-6" onClick={() => navigate('/')}>Ir al inicio</button>
       </div>
     );
@@ -250,6 +250,9 @@ export function TripPage({ id }: { id: string }) {
           <button onClick={() => go('inicio')} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-ink-500 transition hover:text-ink-900">
             <ChevronLeft size={16} /> Inicio del viaje
           </button>
+        )}
+        {restored && (
+          <p className="mb-4 animate-pop rounded-2xl bg-emerald-50 px-4 py-2.5 text-[13px] font-semibold text-emerald-800">✓ Recuperamos el viaje con la copia guardada en este dispositivo.</p>
         )}
         <div key={tab} className="animate-pop">
           {tab === 'inicio' && <HubTab {...props} onInvite={() => setShareOpen(true)} onJoin={() => setJoinOpen(true)} />}

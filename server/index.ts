@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { customAlphabet } from 'nanoid';
 import { airportByIata } from '../shared/airports';
-import { defaultChecklist, type TripAction } from '../shared/actions';
+import { defaultChecklist, normalizeTrip, type TripAction } from '../shared/actions';
 import type { Trip } from '../shared/types';
 import { holidays } from './holidays';
 import { weather } from './weather';
@@ -105,6 +105,21 @@ app.post('/api/trips', async (req, res) => {
     updatedAt: now,
   };
   res.status(201).json(await createTrip(trip));
+});
+
+// Restaurar un viaje desde la copia que guarda el celular de alguien del grupo
+// (por si el servidor lo perdió, por ejemplo al reiniciarse en un hosting gratuito).
+app.post('/api/trips/:id/restore', async (req, res) => {
+  const id = req.params.id;
+  const existing = await getTrip(id);
+  if (existing) return res.json(existing);
+  const t = req.body as Trip;
+  const valid =
+    t && t.id === id && /^[a-z0-9]{6,20}$/i.test(id) && typeof t.name === 'string' &&
+    Array.isArray(t.participants) && Array.isArray(t.destinations) && iataList(t.destinations.join(',')).length > 0 &&
+    DATE.test(t.windowStart) && DATE.test(t.windowEnd);
+  if (!valid) return bad(res, 'Copia del viaje inválida');
+  res.status(201).json(await createTrip(normalizeTrip(t)));
 });
 
 app.get('/api/trips/:id', async (req, res) => {
