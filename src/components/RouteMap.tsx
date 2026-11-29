@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from
 import 'leaflet/dist/leaflet.css';
 import { airportByIata } from '../../shared/airports';
 import type { Trip } from '../../shared/types';
+import { STANDALONE } from '../lib/env';
 
 /** Arco suave entre dos puntos (bezier cuadrática) para que las rutas se vean como vuelos. */
 function arc(a: [number, number], b: [number, number], bend = 0.18): [number, number][] {
@@ -36,11 +37,11 @@ export function RouteMap({ trip, height = 420 }: { trip: Trip; height?: number }
   if (!dest) return null;
   return (
     <div style={{ height }} className="overflow-hidden rounded-2xl">
-      <MapContainer center={[-38, -64]} zoom={4} minZoom={3} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }} attributionControl>
-        <TileLayer
+      <MapContainer center={[-38, -64]} zoom={4} minZoom={3} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: STANDALONE ? '#e6f2fb' : undefined }} attributionControl>
+        {!STANDALONE && <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
           url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-        />
+        />}
         {origins.map((o) => {
           const a = airportByIata(o.iata);
           if (!a || trip.destinations.includes(o.iata)) return null;

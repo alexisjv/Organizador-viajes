@@ -1,0 +1,27 @@
+# Deploy en un clic en Render (https://render.com) → New → Blueprint → elegir este repositorio.
+services:
+  - type: web
+    name: rumbo-comun
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/providers
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Claves opcionales: completalas en el panel de Render (Environment).
+      - key: SERPAPI_KEY
+        sync: false
+      - key: TRAVELPAYOUTS_TOKEN
+        sync: false
+      - key: TRAVELPAYOUTS_MARKER
+        sync: false
+      - key: DUFFEL_TOKEN
+        sync: false
+      # Recomendado en el plan gratis: base Upstash Redis gratuita para que no se borren los viajes.
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

@@ -15,6 +15,7 @@ import { FlightsTab } from './tabs/FlightsTab';
 import { BuyTab } from './tabs/BuyTab';
 import { ExtrasTab } from './tabs/ExtrasTab';
 import type { TripAction } from '../../shared/actions';
+import { STANDALONE } from '../lib/env';
 
 export type Act = (a: TripAction) => Promise<void>;
 export interface TabProps {
@@ -48,7 +49,7 @@ export function TripPage({ id }: { id: string }) {
   const providers = useProviders();
 
   useEffect(() => { if (trip) rememberTrip(trip); }, [trip?.id, trip?.name]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { history.replaceState(null, '', `/t/${id}#${tab}`); }, [tab, id]);
+  useEffect(() => { if (!STANDALONE) history.replaceState(null, '', `/t/${id}#${tab}`); }, [tab, id]);
   useEffect(() => {
     const on = () => { const h = location.hash.slice(1) as TabId; if (TABS.some((x) => x.id === h)) setTab(h); };
     window.addEventListener('hashchange', on);
@@ -164,7 +165,16 @@ export function TripPage({ id }: { id: string }) {
         </nav>
       </header>
 
-      {providers?.active === 'demo' && (
+      {STANDALONE ? (
+        <div className="mx-auto mt-4 max-w-6xl px-4 sm:px-6">
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <Info size={18} className="mt-0.5 shrink-0" />
+            <div>
+              <b>Vista previa:</b> los precios y horarios son estimados y el viaje se guarda sólo en este dispositivo. Los links para sacar pasajes sí son reales. Para precios reales y compartir con el grupo, hay que publicar la app con su servidor.
+            </div>
+          </div>
+        </div>
+      ) : providers?.active === 'demo' && (
         <div className="mx-auto mt-4 max-w-6xl px-4 sm:px-6">
           <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <Info size={18} className="mt-0.5 shrink-0" />
@@ -207,6 +217,9 @@ export function TripPage({ id }: { id: string }) {
       />
 
       <Modal open={shareOpen} onClose={() => setShareOpen(false)} title="Invitá al grupo">
+        {STANDALONE ? (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">En esta vista previa el viaje vive sólo en tu celular, así que el link no sirve para otros. Para probar, agregá a tus compañeros a mano desde <b>Grupo → Agregar</b>. Cuando la app esté publicada con su servidor, este botón comparte el link real.</p>
+        ) : (<>
         <p className="text-sm text-ink-500">Mandá este link: cada uno se suma con su nombre y su ciudad, y marca los días que no puede. No hace falta crear cuenta.</p>
         <div className="mt-4 flex gap-2">
           <input readOnly className="input font-mono text-xs" value={shareUrl} onFocus={(e) => e.target.select()} />
@@ -216,10 +229,9 @@ export function TripPage({ id }: { id: string }) {
           <a className="btn bg-[#25d366] text-white hover:brightness-95" target="_blank" rel="noopener noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${trip.emoji} ¡Sumate a "${trip.name}"! Poné desde dónde salís y vemos qué fechas y vuelos nos convienen a todos: ${shareUrl}`)}`}>
             WhatsApp
           </a>
-          <a className="btn-outline" href={`mailto:?subject=${encodeURIComponent(trip.name)}&body=${encodeURIComponent(`Sumate al viaje y cargá desde dónde salís: ${shareUrl}`)}`}>
-            Email
-          </a>
+          <CopyButton text={`${trip.emoji} ¡Sumate a "${trip.name}"! ${shareUrl}`} label="Copiar invitación" />
         </div>
+        </>)}
         {!me && (
           <button className="btn-sun mt-4 w-full" onClick={() => { setShareOpen(false); setJoinOpen(true); }}>
             Primero, sumarme yo

@@ -102,7 +102,6 @@ export function GroupTab({ trip, act, me, onJoin, goTo }: TabProps & { onJoin: (
             setEditing(null);
           }}
           onRemove={async () => {
-            if (!confirm(`¿Sacar a ${editing.name} del viaje?`)) return;
             await act({ type: 'removeParticipant', id: editing.id });
             setEditing(null);
           }}
@@ -116,6 +115,7 @@ function PersonModal({ open, title, initial, onClose, onSave, onRemove }: { open
   const [name, setName] = useState(initial?.name ?? '');
   const [origin, setOrigin] = useState(initial?.origin ?? '');
   const [budget, setBudget] = useState(initial?.budget ? String(initial.budget) : '');
+  const [sure, setSure] = useState(false);
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <form
@@ -141,8 +141,8 @@ function PersonModal({ open, title, initial, onClose, onSave, onRemove }: { open
         </div>
         <div className="flex gap-2 pt-2">
           {onRemove && (
-            <button type="button" className="btn-ghost text-rose-600 hover:bg-rose-50" onClick={onRemove}>
-              <Trash2 size={16} /> Quitar
+            <button type="button" className={`btn ${sure ? 'bg-rose-600 text-white hover:bg-rose-700' : 'text-rose-600 hover:bg-rose-50'}`} onClick={() => (sure ? onRemove() : setSure(true))}>
+              <Trash2 size={16} /> {sure ? '¿Seguro? Quitar' : 'Quitar'}
             </button>
           )}
           <button className="btn-primary flex-1" disabled={!name.trim() || !origin}>Guardar</button>

@@ -9,6 +9,7 @@ import { Avatar, CopyButton, Empty } from '../../components/ui';
 import { buildIcs, download, summaryText } from '../../lib/exporters';
 import { dayLabel, money, time } from '../../lib/format';
 import type { TabProps } from '../TripPage';
+import { STANDALONE } from '../../lib/env';
 
 export function BuyTab({ trip, act, me, goTo }: TabProps) {
   const travelers = trip.participants.filter((p) => !isLocal(p, trip));
@@ -51,7 +52,7 @@ export function BuyTab({ trip, act, me, goTo }: TabProps) {
             <CopyButton text={summary} />
           </div>
         </div>
-        <div className="card p-4">
+        {!STANDALONE && <div className="card p-4">
           <h3 className="mb-1 font-bold">Agendá los vuelos</h3>
           <p className="mb-3 text-sm text-ink-500">Descargá un .ics para Google Calendar, Outlook o el iPhone.</p>
           <div className="grid gap-2">
@@ -60,7 +61,7 @@ export function BuyTab({ trip, act, me, goTo }: TabProps) {
             )}
             <button className="btn-outline" onClick={() => download(`${trip.name}.ics`, buildIcs(trip, trip.participants))}><CalendarPlus size={16} /> Vuelos de todo el grupo</button>
           </div>
-        </div>
+        </div>}
         <div className="card space-y-2 p-4 text-sm text-ink-700">
           <h3 className="flex items-center gap-2 font-bold text-ink-900"><ShieldCheck size={16} className="text-emerald-600" /> Antes de pagar</h3>
           <p>• Las low cost (Flybondi, JetSMART) cobran aparte el equipaje en bodega y a veces el de mano: sumalo al comparar.</p>

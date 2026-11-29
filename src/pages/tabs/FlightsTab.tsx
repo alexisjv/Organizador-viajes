@@ -45,7 +45,6 @@ export function FlightsTab({ trip, act, me, selected, setSelected, goTo }: TabPr
   }
 
   const applyAll = async () => {
-    if (!confirm('Esto marca el vuelo sugerido como "elegido" para cada persona que todavía no compró. ¿Seguimos?')) return;
     for (const p of travelers) {
       if (p.status === 'comprado') continue;
       const s = suggestion.map.get(p.id);
@@ -104,7 +103,7 @@ export function FlightsTab({ trip, act, me, selected, setSelected, goTo }: TabPr
               </div>
             </div>
           </div>
-          <button className="btn-sun" onClick={applyAll}><Wand2 size={16} /> Elegir sugeridos para todos</button>
+          <button className="btn-sun" onClick={applyAll} title="Marca el vuelo sugerido para cada persona que todavía no compró. Después se puede cambiar."><Wand2 size={16} /> Elegir sugeridos para todos</button>
         </div>
       )}
 

@@ -67,6 +67,19 @@ npm start                 # http://localhost:8787
 
 Se puede desplegar tal cual en Render, Railway, Fly.io o un VPS. Los viajes se guardan en `data/trips.json`. Para un uso más intensivo conviene reemplazar `server/store.ts` por SQLite o Postgres; la interfaz es mínima.
 
+### Publicarla gratis (se puede hacer todo desde el celular)
+
+1. Entrá a **render.com** y creá una cuenta con tu GitHub.
+2. **New → Blueprint** y elegí el repositorio `Organizador-viajes`. Render lee `render.yaml` y arma todo solo.
+3. Cuando te pida las variables, completá las que tengas (podés dejarlas vacías y arranca en modo demo). Tocá **Apply**.
+4. A los pocos minutos te da un link del estilo `https://rumbo-comun.onrender.com`. Ese es el link para compartir con el grupo.
+
+En el plan gratis de Render el servidor "se duerme" tras 15 minutos sin uso (la primera visita tarda unos 30 segundos en despertarlo) y **el disco se borra al reiniciar**. Para que no se pierdan los viajes, creá una base gratis en **upstash.com** (Redis → Create database) y copiá `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` en *Environment* de Render.
+
+### Vista previa sin servidor
+
+`npm run build:preview` genera `dist-preview/rumbo-comun.html`: una sola página que funciona sin servidor, con precios estimados y los viajes guardados en el navegador. Sirve para mostrar la app sin instalar nada.
+
 ### Cómo conseguir las claves
 
 1. **SerpApi**: creá una cuenta en serpapi.com y copiá la API key en *Manage API Key*.

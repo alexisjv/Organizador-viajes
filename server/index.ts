@@ -8,7 +8,7 @@ import { defaultChecklist, type TripAction } from '../shared/actions';
 import type { Trip } from '../shared/types';
 import { holidays } from './holidays';
 import { bookingOptions, calendar, providerStatus, search } from './providers';
-import { createTrip, deleteTrip, dispatch, getTrip } from './store';
+import { createTrip, deleteTrip, dispatch, getTrip, storeKind } from './store';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -66,7 +66,7 @@ const broadcast = (trip: Trip) => {
   for (const r of listeners.get(trip.id) ?? []) r.write(`data: ${JSON.stringify(trip)}\n\n`);
 };
 
-app.post('/api/trips', (req, res) => {
+app.post('/api/trips', async (req, res) => {
   const b = req.body ?? {};
   const destinations = iataList((b.destinations ?? []).join(','));
   if (!b.name || !destinations.length || !DATE.test(b.windowStart) || !DATE.test(b.windowEnd)) {
@@ -93,32 +93,32 @@ app.post('/api/trips', (req, res) => {
     createdAt: now,
     updatedAt: now,
   };
-  res.status(201).json(createTrip(trip));
+  res.status(201).json(await createTrip(trip));
 });
 
-app.get('/api/trips/:id', (req, res) => {
-  const t = getTrip(req.params.id);
+app.get('/api/trips/:id', async (req, res) => {
+  const t = await getTrip(req.params.id);
   return t ? res.json(t) : res.status(404).json({ error: 'Viaje no encontrado' });
 });
 
-app.post('/api/trips/:id/actions', (req, res) => {
+app.post('/api/trips/:id/actions', async (req, res) => {
   const action = req.body as TripAction;
   if (!action?.type) return bad(res, 'Acción inválida');
-  const t = dispatch(req.params.id, action);
+  const t = await dispatch(req.params.id, action);
   if (!t) return res.status(404).json({ error: 'Viaje no encontrado' });
   broadcast(t);
   res.json(t);
 });
 
-app.delete('/api/trips/:id', (req, res) => {
-  deleteTrip(req.params.id);
+app.delete('/api/trips/:id', async (req, res) => {
+  await deleteTrip(req.params.id);
   res.status(204).end();
 });
 
 // Actualizaciones en vivo (Server-Sent Events): todos ven los cambios de los demás al instante.
-app.get('/api/trips/:id/events', (req, res) => {
+app.get('/api/trips/:id/events', async (req, res) => {
   const id = req.params.id;
-  if (!getTrip(id)) return res.status(404).end();
+  if (!(await getTrip(id))) return res.status(404).end();
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   res.flushHeaders();
   const set = listeners.get(id) ?? new Set();
@@ -147,5 +147,6 @@ const port = Number(process.env.PORT ?? 8787);
 app.listen(port, () => {
   const s = providerStatus();
   console.log(`✈️  Rumbo Común API en http://localhost:${port}`);
+  console.log(`   Viajes guardados en: ${storeKind}`);
   console.log(`   Fuente activa: ${s.active}${s.active === 'demo' ? ' (configurá claves en .env para datos reales)' : ''}`);
 });

@@ -1,5 +1,7 @@
 import type { CalendarResult, ProviderStatus, SearchResult, Trip } from '../../shared/types';
 import type { TripAction } from '../../shared/actions';
+import { STANDALONE } from './env';
+import { localApi } from './localApi';
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } });
@@ -10,7 +12,7 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-export const api = {
+const serverApi = {
   providers: () => req<ProviderStatus>('/api/providers'),
   holidays: (years: number[]) => req<{ date: string; name: string; type: string }[]>(`/api/holidays?years=${years.join(',')}`),
   search: (from: string, to: string[], date: string) =>
@@ -26,3 +28,5 @@ export const api = {
   getTrip: (id: string) => req<Trip>(`/api/trips/${id}`),
   act: (id: string, a: TripAction) => req<Trip>(`/api/trips/${id}/actions`, { method: 'POST', body: JSON.stringify(a) }),
 };
+
+export const api: typeof serverApi = STANDALONE ? localApi : serverApi;

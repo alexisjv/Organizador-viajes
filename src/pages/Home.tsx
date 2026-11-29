@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Briefcase, CalendarRange, Loader2, MapPin, Palmtree, Plane, Share2, Sparkles, Ticket, Users } from 'lucide-react';
 import { airportsOfProvince, airportByIata } from '../../shared/airports';
 import { addDays } from '../../shared/matching';
 import type { Trip } from '../../shared/types';
 import { api } from '../lib/api';
 import { navigate } from '../lib/router';
-import { recentTrips } from '../lib/useTrip';
+import { recentTrips, rememberTrip } from '../lib/useTrip';
+import { STANDALONE } from '../lib/env';
+import { ensureExampleTrip } from '../lib/localApi';
 import { todayIso } from '../lib/format';
 import { ProvinceSelect } from '../components/ui';
 
@@ -22,7 +24,17 @@ const QUICK: { label: string; province: string; iata: string; emoji: string }[] 
 const EMOJIS = ['✈️', '🏔️', '🌊', '🍷', '🌵', '🐧', '💼', '🎉', '🏖️', '⛺', '🧉', '🎒'];
 
 export function Home() {
-  const recent = recentTrips();
+  const [recent, setRecent] = useState(recentTrips);
+  useEffect(() => {
+    if (!STANDALONE) return;
+    ensureExampleTrip()
+      .then((id) => api.getTrip(id))
+      .then((t) => {
+        if (!recentTrips().some((r) => r.id === t.id)) rememberTrip(t);
+        setRecent(recentTrips());
+      })
+      .catch(() => {});
+  }, []);
   const start = addDays(todayIso(), 21);
   const [form, setForm] = useState({
     name: '',
@@ -199,6 +211,7 @@ export function Home() {
         {recent.length > 0 && (
           <section className="mb-10">
             <h2 className="mb-3 text-lg font-bold">Tus viajes</h2>
+            {STANDALONE && <p className="-mt-2 mb-3 text-sm text-ink-500">Abrí el viaje de ejemplo para ver cómo funciona, o creá el tuyo arriba.</p>}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {recent.map((r) => (
                 <button key={r.id} onClick={() => navigate(`/t/${r.id}`)} className="card group flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-lift">

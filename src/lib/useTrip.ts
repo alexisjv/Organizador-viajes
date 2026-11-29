@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Trip } from '../../shared/types';
 import { applyAction, type TripAction } from '../../shared/actions';
 import { api } from './api';
+import { STANDALONE } from './env';
+import { subscribeLocal } from './localApi';
 
 /** Estado del viaje sincronizado en vivo con el resto del grupo (SSE + actualizaciones optimistas). */
 export function useTrip(id: string) {
@@ -12,6 +14,14 @@ export function useTrip(id: string) {
   useEffect(() => {
     let alive = true;
     api.getTrip(id).then((t) => alive && setTrip(t)).catch((e) => alive && setError(e.message));
+    if (STANDALONE) {
+      setLive(true);
+      const off = subscribeLocal(id, (t) => setTrip(t));
+      return () => {
+        alive = false;
+        off();
+      };
+    }
     const es = new EventSource(`/api/trips/${id}/events`);
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
