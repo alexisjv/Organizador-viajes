@@ -20,7 +20,13 @@ services:
         sync: false
       - key: DUFFEL_TOKEN
         sync: false
-      # Recomendado en el plan gratis: base Upstash Redis gratuita para que no se borren los viajes.
+      # Base de datos para que los viajes no se borren (el disco del plan gratis se borra al reiniciar).
+      # Opción recomendada: Supabase (ver supabase/schema.sql).
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      # Alternativa: Upstash Redis.
       - key: UPSTASH_REDIS_REST_URL
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN

@@ -74,7 +74,15 @@ Se puede desplegar tal cual en Render, Railway, Fly.io o un VPS. Los viajes se g
 3. Cuando te pida las variables, completá las que tengas (podés dejarlas vacías y arranca en modo demo). Tocá **Apply**.
 4. A los pocos minutos te da un link del estilo `https://rumbo-comun.onrender.com`. Ese es el link para compartir con el grupo.
 
-En el plan gratis de Render el servidor "se duerme" tras 15 minutos sin uso (la primera visita tarda unos 30 segundos en despertarlo) y **el disco se borra al reiniciar**. Para que no se pierdan los viajes, creá una base gratis en **upstash.com** (Redis → Create database) y copiá `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` en *Environment* de Render.
+En el plan gratis de Render el servidor "se duerme" tras 15 minutos sin uso (la primera visita tarda unos 30 segundos) y **el disco se borra al reiniciar**. Para que no se pierdan los viajes, usá **Supabase** (gratis):
+
+1. En Supabase, creá un proyecto (región *West US (Oregon)*, la misma que Render).
+2. **SQL Editor → New query**: pegá el contenido de `supabase/schema.sql` y tocá **Run**.
+3. Copiá el **Project URL** y la **clave secreta** (*Project Settings → API Keys*, `sb_secret_...`).
+4. En Render → *Environment*: `SUPABASE_URL` y `SUPABASE_SECRET_KEY`. Guardá.
+5. Verificá en `https://<tu-app>.onrender.com/api/health`: tiene que decir `"kind":"supabase","ok":true`.
+
+Además, cada celular guarda una copia del viaje y, si el servidor no lo tiene, lo restaura solo.
 
 ### Vista previa sin servidor
 

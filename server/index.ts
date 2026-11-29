@@ -9,7 +9,7 @@ import type { Trip } from '../shared/types';
 import { holidays } from './holidays';
 import { weather } from './weather';
 import { bookingOptions, calendar, providerStatus, search } from './providers';
-import { createTrip, deleteTrip, dispatch, getTrip, storeKind } from './store';
+import { createTrip, deleteTrip, dispatch, getTrip, storageHealth, storeKind } from './store';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -27,6 +27,9 @@ const iataList = (v: unknown) =>
 
 // ── Fuentes de datos ─────────────────────────────────────────────────────────
 app.get('/api/providers', (_req, res) => res.json(providerStatus()));
+
+// Diagnóstico: dónde se guardan los viajes y si la base responde (no expone claves).
+app.get('/api/health', async (_req, res) => res.json({ storage: await storageHealth() }));
 
 app.get('/api/holidays', async (req, res) => {
   const years = String(req.query.years ?? new Date().getFullYear())
