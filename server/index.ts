@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { secretFilesLoaded } from './secrets'; // antes que store.ts: puede completar variables
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ const iataList = (v: unknown) =>
 app.get('/api/providers', (_req, res) => res.json(providerStatus()));
 
 // Diagnóstico: dónde se guardan los viajes y si la base responde (no expone claves).
-app.get('/api/health', async (_req, res) => res.json({ storage: await storageHealth() }));
+app.get('/api/health', async (_req, res) => res.json({ storage: await storageHealth(), secretFiles: secretFilesLoaded }));
 
 app.get('/api/holidays', async (req, res) => {
   const years = String(req.query.years ?? new Date().getFullYear())
