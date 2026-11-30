@@ -140,6 +140,17 @@ export function recentTrips(): RecentTrip[] {
     return [];
   }
 }
+/** Saca un viaje de la lista "Tus viajes" de este dispositivo (no lo borra para el resto). */
+export function forgetTrip(id: string) {
+  try {
+    localStorage.setItem('rc:recent', JSON.stringify(recentTrips().filter((r) => r.id !== id)));
+    localStorage.removeItem(`rc:trip:${id}`);
+    localStorage.removeItem(`rc:me:${id}`);
+  } catch {
+    /* sin storage */
+  }
+}
+
 export function rememberTrip(t: Trip) {
   try {
     const list = recentTrips().filter((r) => r.id !== t.id);

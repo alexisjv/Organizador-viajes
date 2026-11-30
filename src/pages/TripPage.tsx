@@ -11,7 +11,7 @@ import { navigate } from '../lib/router';
 import { STANDALONE } from '../lib/env';
 import { Landscape, regionOf, THEMES, themeVars } from '../lib/theme';
 import { legsFor, useGroupCalendars, useHolidays, useProviders, useVerified } from '../lib/useData';
-import { getMe, rememberTrip, setMe, useTrip } from '../lib/useTrip';
+import { forgetTrip, getMe, rememberTrip, setMe, useTrip } from '../lib/useTrip';
 import { GroupTab } from './tabs/GroupTab';
 import { DatesTab } from './tabs/DatesTab';
 import { TicketsTab } from './tabs/TicketsTab';
@@ -138,7 +138,7 @@ export function TripPage({ id }: { id: string }) {
         <div className="mb-3 text-5xl">🧭</div>
         <h1 className="text-2xl font-bold">No encontramos ese viaje</h1>
         <p className="mt-2 text-ink-500">Puede que el link esté mal, o que el servidor lo haya perdido al reiniciarse. Si alguien del grupo lo abrió antes en su celular, cuando lo vuelva a abrir se recupera solo.</p>
-        <button className="btn-primary mt-6" onClick={() => navigate('/')}>Ir al inicio</button>
+        <button className="btn-primary mt-6" onClick={() => { forgetTrip(id); navigate('/'); }}>Quitarlo de mis viajes e ir al inicio</button>
       </div>
     );
   }

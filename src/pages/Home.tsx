@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ChevronDown, Loader2, Minus, Plus } from 'lucide-react';
+import { ArrowRight, ChevronDown, Loader2, Minus, Plus, X } from 'lucide-react';
 import { airportsOfProvince, airportByIata } from '../../shared/airports';
 import { addDays } from '../../shared/matching';
 import type { Trip } from '../../shared/types';
 import { api } from '../lib/api';
 import { navigate } from '../lib/router';
-import { recentTrips, rememberTrip } from '../lib/useTrip';
+import { forgetTrip, readCopy, recentTrips, rememberTrip } from '../lib/useTrip';
 import { STANDALONE } from '../lib/env';
 import { ensureExampleTrip } from '../lib/localApi';
 import { todayIso } from '../lib/format';
@@ -27,6 +27,25 @@ const EMOJIS = ['✈️', '🏔️', '🌊', '🍷', '🌵', '🐧', '💼', '�
 
 export function Home() {
   const [recent, setRecent] = useState(recentTrips);
+  const [sure, setSure] = useState<string | null>(null);
+  // Limpieza: los viajes que ya no existen en el servidor y de los que no hay copia para
+  // restaurarlos se sacan solos de la lista. Sólo ante un "no existe" claro (404), nunca
+  // por un error de conexión o porque el servidor esté despertando.
+  useEffect(() => {
+    if (STANDALONE) return;
+    let alive = true;
+    Promise.all(
+      recentTrips().map(async (r) => {
+        try {
+          const res = await fetch(`/api/trips/${r.id}`);
+          if (res.status === 404 && !readCopy(r.id)) forgetTrip(r.id);
+        } catch {
+          /* sin conexión: no tocar nada */
+        }
+      }),
+    ).then(() => alive && setRecent(recentTrips()));
+    return () => { alive = false; };
+  }, []);
   useEffect(() => {
     if (!STANDALONE) return;
     ensureExampleTrip()
@@ -223,14 +242,22 @@ export function Home() {
               {recent.map((r) => {
                 const th = THEMES[regionOf(r.destination)];
                 return (
-                  <button key={r.id} onClick={() => navigate(`/t/${r.id}`)} className="card group flex items-center gap-3 p-3 text-left transition hover:-translate-y-0.5 hover:shadow-lift">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `linear-gradient(150deg, ${th.from}, ${th.to})` }}>{r.emoji}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{r.name}</span>
-                      <span className="text-sm text-ink-500">{r.destination}</span>
-                    </span>
-                    <ArrowRight size={16} className="text-ink-300 transition group-hover:translate-x-1" />
-                  </button>
+                  <div key={r.id} className="card group flex items-center gap-1 p-1.5 transition hover:-translate-y-0.5 hover:shadow-lift">
+                    <button onClick={() => navigate(`/t/${r.id}`)} className="flex min-w-0 flex-1 items-center gap-3 rounded-[1.25rem] p-1.5 text-left">
+                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `linear-gradient(150deg, ${th.from}, ${th.to})` }}>{r.emoji}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-bold">{r.name}</span>
+                        <span className="text-sm text-ink-500">{r.destination}</span>
+                      </span>
+                    </button>
+                    {sure === r.id ? (
+                      <button className="btn shrink-0 bg-rose-600 px-3 py-2 text-xs text-white" onClick={() => { forgetTrip(r.id); setSure(null); setRecent(recentTrips()); }}>Quitar</button>
+                    ) : (
+                      <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-300 transition hover:bg-rose-50 hover:text-rose-600" onClick={() => setSure(r.id)} aria-label={`Quitar ${r.name} de mis viajes`} title="Quitar de mis viajes">
+                        <X size={18} />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
