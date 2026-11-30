@@ -140,6 +140,7 @@ export interface Trip {
 
 export interface ProviderStatus {
   active: ProviderId;
+  assistant?: boolean; // asistente con IA activado
   available: { id: ProviderId; label: string; configured: boolean; realtime: boolean; description: string }[];
 }
 

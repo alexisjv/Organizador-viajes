@@ -11,6 +11,7 @@ import { ensureExampleTrip } from '../lib/localApi';
 import { todayIso } from '../lib/format';
 import { Clouds, Landscape, regionOf, THEMES, themeVars } from '../lib/theme';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { AiPlanner } from '../components/AiPlanner';
 import { ProvinceSelect } from '../components/ui';
 
 const QUICK: { label: string; province: string; iata: string; emoji: string }[] = [
@@ -122,7 +123,11 @@ export function Home() {
         </div>
       </section>
 
-      <main className="relative z-10 mx-auto -mt-20 max-w-3xl px-4 sm:px-6">
+      <main className="relative z-10 mx-auto -mt-20 max-w-3xl space-y-6 px-4 sm:px-6">
+        <AiPlanner />
+        <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-ink-500" aria-hidden>
+          <span className="h-px flex-1 bg-ink-100" /> o armalo vos <span className="h-px flex-1 bg-ink-100" />
+        </div>
         <form onSubmit={submit} className="card animate-rise space-y-7 p-5 sm:p-7">
           <section>
             <h2 className="mb-3 text-lg font-bold">¿A dónde van?</h2>

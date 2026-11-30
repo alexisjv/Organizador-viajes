@@ -1,5 +1,6 @@
 import type { CalendarResult, ProviderStatus, SearchResult, Trip, WeatherResult } from '../../shared/types';
 import type { TripAction } from '../../shared/actions';
+import type { PlanResult } from '../../shared/planner';
 import { STANDALONE } from './env';
 import { localApi } from './localApi';
 
@@ -25,6 +26,7 @@ const serverApi = {
       body: JSON.stringify({ token, from, to, date }),
     }),
   weather: (iata: string, start: string, end: string) => req<WeatherResult>(`/api/weather?iata=${iata}&start=${start}&end=${end}`),
+  assistant: (text: string) => req<PlanResult>('/api/assistant', { method: 'POST', body: JSON.stringify({ text }) }),
   createTrip: (t: Partial<Trip>) => req<Trip>('/api/trips', { method: 'POST', body: JSON.stringify(t) }),
   restoreTrip: (t: Trip) => req<Trip>(`/api/trips/${t.id}/restore`, { method: 'POST', body: JSON.stringify(t) }),
   getTrip: (id: string) => req<Trip>(`/api/trips/${id}`),

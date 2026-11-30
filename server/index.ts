@@ -9,10 +9,12 @@ import { defaultChecklist, normalizeTrip, type TripAction } from '../shared/acti
 import type { Trip } from '../shared/types';
 import { holidays } from './holidays';
 import { weather } from './weather';
+import { allow, assistantEnabled, plan, understand } from './assistant';
 import { bookingOptions, calendar, providerStatus, search } from './providers';
 import { createTrip, deleteTrip, dispatch, getTrip, storageHealth, storeKind } from './store';
 
 const app = express();
+app.set('trust proxy', 1); // Render pone un proxy adelante: así req.ip es la IP real
 app.use(express.json({ limit: '1mb' }));
 
 const newId = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
@@ -27,7 +29,7 @@ const iataList = (v: unknown) =>
     .filter((s) => /^[A-Z]{3}$/.test(s) && airportByIata(s));
 
 // ── Fuentes de datos ─────────────────────────────────────────────────────────
-app.get('/api/providers', (_req, res) => res.json(providerStatus()));
+app.get('/api/providers', (_req, res) => res.json({ ...providerStatus(), assistant: assistantEnabled() }));
 
 // Diagnóstico: dónde se guardan los viajes y si la base responde (no expone claves).
 app.get('/api/health', async (_req, res) => res.json({ storage: await storageHealth(), secretFiles: secretFilesLoaded }));
@@ -65,6 +67,18 @@ app.get('/api/weather', async (req, res) => {
   const end = String(req.query.end ?? '');
   if (!iata || !DATE.test(start) || !DATE.test(end) || end < start) return bad(res, 'Parámetros inválidos');
   res.json(await weather(iata, start, end));
+});
+
+// Asistente con IA: interpreta el pedido en lenguaje natural y propone fechas y vuelos.
+app.post('/api/assistant', async (req, res) => {
+  if (!assistantEnabled()) return res.status(503).json({ error: 'El asistente con IA todavía no está activado en este servidor.' });
+  const text = String(req.body?.text ?? '').trim().slice(0, 2000);
+  if (text.length < 8) return bad(res, 'Contame un poco más: desde dónde salís, cuándo te gustaría viajar o cuántos días tenés.');
+  if (!allow(req.ip ?? 'x')) return res.status(429).json({ error: 'Hiciste muchas consultas seguidas. Probá de nuevo en un rato.' });
+  const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10); // hora de Argentina
+  const intent = await understand(text, today);
+  if (!intent.origins.length) return res.json({ intent, options: [], searches: 0 });
+  res.json(await plan(intent));
 });
 
 app.post('/api/booking-options', async (req, res) => {

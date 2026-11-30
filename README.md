@@ -48,6 +48,17 @@ Si no hay ninguna clave configurada, la app funciona igual. Usa rutas plausibles
 
 ---
 
+## Asistente con IA
+
+En el inicio hay un cuadro **"Contale a la IA tu viaje"**: se escribe o se dicta con el micrófono (el celular pasa la voz a texto; el audio no se envía) algo como *"Tengo 3 días libres en diciembre, salgo de Córdoba y no sé a dónde ir"*.
+
+1. **Claude** (`claude-opus-5-5`, con salida estructurada) interpreta el pedido: origen, destino o ideas de destino, período, días libres, duración.
+2. `shared/planner.ts` arma las ventanas que más días de viaje dan **combinando los días libres con fines de semana y feriados**.
+3. Se estiman los precios de todas y se **confirman con búsquedas reales las 3 mejores** (6 búsquedas por consulta con una persona).
+4. Cada opción tiene **"Armar este viaje"**, que crea el viaje con esas fechas y el origen ya cargado.
+
+Necesita `ANTHROPIC_API_KEY`. Cada consulta cuesta unos pocos centavos de dólar en la API de Anthropic, y hay un límite de 15 consultas por hora por persona.
+
 ## Cómo usarla
 
 Requisitos: Node 20 o superior.

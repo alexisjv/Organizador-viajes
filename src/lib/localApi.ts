@@ -5,6 +5,7 @@ import { customAlphabet } from 'nanoid';
 import { applyAction, defaultChecklist, normalizeTrip, type TripAction } from '../../shared/actions';
 import { addDays } from '../../shared/matching';
 import type { ProviderStatus, Trip, WeatherResult } from '../../shared/types';
+import type { PlanResult } from '../../shared/planner';
 import { demoCalendar, demoSearch } from '../../server/providers/demo';
 
 const newId = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 10);
@@ -64,6 +65,9 @@ export const localApi = {
   },
   weather: async (): Promise<WeatherResult> => {
     throw new Error('El clima real aparece en la app publicada');
+  },
+  assistant: async (): Promise<PlanResult> => {
+    throw new Error('El asistente con IA funciona en la app publicada (necesita el servidor).');
   },
   createTrip: async (t: Partial<Trip>) => {
     const now = new Date().toISOString();

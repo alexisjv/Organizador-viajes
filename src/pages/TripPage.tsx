@@ -320,7 +320,16 @@ export function TripPage({ id }: { id: string }) {
 
 function JoinModal({ open, trip, onClose, onPick, onCreate }: { open: boolean; trip: Trip; onClose: () => void; onPick: (id: string) => void; onCreate: (name: string, origin: string) => Promise<void> }) {
   const [name, setName] = useState('');
-  const [origin, setOrigin] = useState('');
+  // Si el viaje se armó desde el asistente, ya sabemos desde dónde sale.
+  const [origin, setOrigin] = useState(() => {
+    try {
+      const o = sessionStorage.getItem('rc:pending-origin') ?? '';
+      sessionStorage.removeItem('rc:pending-origin');
+      return o;
+    } catch {
+      return '';
+    }
+  });
   const [busy, setBusy] = useState(false);
   return (
     <Modal open={open} onClose={onClose} title={`¡Hola! ¿Quién sos?`}>
